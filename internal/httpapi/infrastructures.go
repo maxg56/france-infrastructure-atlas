@@ -1,0 +1,89 @@
+package httpapi
+
+import (
+	"errors"
+	"log/slog"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/maxg56/france-infrastructure-atlas/internal/geo"
+)
+
+const (
+	defaultLimit = 500
+	maxLimit     = 2000
+)
+
+func (d Deps) infrastructures(w http.ResponseWriter, r *http.Request) {
+	q, err := d.parseQuery(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_parameter", err.Error())
+		return
+	}
+	page, err := geo.Store{Pool: d.DB}.List(r.Context(), q)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "list infrastructures", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal", "erreur lors de la lecture des infrastructures")
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (d Deps) parseQuery(r *http.Request) (geo.Query, error) {
+	p := r.URL.Query()
+	q := geo.Query{Layer: p.Get("layer"), Limit: defaultLimit}
+
+	if q.Layer == "" {
+		return q, errors.New("paramètre layer obligatoire")
+	}
+	if !d.Catalog.HasLayer(q.Layer) {
+		return q, errors.New("couche inconnue : " + q.Layer)
+	}
+	if v := p.Get("bbox"); v != "" {
+		bbox, err := parseBBox(v)
+		if err != nil {
+			return q, err
+		}
+		q.BBox = &bbox
+	}
+	if v := p.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxLimit {
+			return q, errors.New("limit doit être un entier entre 1 et " + strconv.Itoa(maxLimit))
+		}
+		q.Limit = n
+	}
+	if v := p.Get("cursor"); v != "" {
+		after, err := geo.DecodeCursor(v)
+		if err != nil {
+			return q, errors.New("cursor invalide")
+		}
+		q.After = after
+	}
+	return q, nil
+}
+
+// parseBBox reads "minLon,minLat,maxLon,maxLat" in EPSG:4326.
+func parseBBox(v string) (geo.BBox, error) {
+	invalid := errors.New("bbox doit valoir minLon,minLat,maxLon,maxLat (EPSG:4326)")
+	parts := strings.Split(v, ",")
+	if len(parts) != 4 {
+		return geo.BBox{}, invalid
+	}
+	var n [4]float64
+	for i, part := range parts {
+		f, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return geo.BBox{}, invalid
+		}
+		n[i] = f
+	}
+	b := geo.BBox{MinLon: n[0], MinLat: n[1], MaxLon: n[2], MaxLat: n[3]}
+	if b.MinLon >= b.MaxLon || b.MinLat >= b.MaxLat ||
+		b.MinLon < -180 || b.MaxLon > 180 || b.MinLat < -90 || b.MaxLat > 90 {
+		return geo.BBox{}, invalid
+	}
+	return b, nil
+}

@@ -1,0 +1,40 @@
+import type { Page } from '@playwright/test'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+
+declare global {
+  interface Window {
+    __atlasMap?: MapLibreMap
+  }
+}
+
+/** Waits until the map exists and has finished rendering its current state. */
+export async function mapIdle(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__atlasMap?.loaded() === true)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const map = window.__atlasMap!
+        map.once('idle', () => resolve())
+        map.triggerRepaint()
+      }),
+  )
+}
+
+export async function jumpTo(page: Page, center: [number, number], zoom: number): Promise<void> {
+  await page.waitForFunction(() => window.__atlasMap?.loaded() === true)
+  await page.evaluate(([c, z]) => window.__atlasMap!.jumpTo({ center: c, zoom: z }), [center, zoom] as const)
+  await mapIdle(page)
+}
+
+/** Features of a source as currently rendered: clusters and single points. */
+export async function renderedSource(page: Page, sourceId: string) {
+  return page.evaluate((id) => {
+    const map = window.__atlasMap!
+    if (!map.getSource(id)) return null
+    const features = map.querySourceFeatures(id)
+    return {
+      clusters: features.filter((f) => f.properties.cluster).length,
+      points: features.filter((f) => !f.properties.cluster).length,
+    }
+  }, sourceId)
+}

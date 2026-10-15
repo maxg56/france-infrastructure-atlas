@@ -1,0 +1,12 @@
+families:
+  - { id: production, label: Production énergétique, color: "#f5a524" }
+  - { id: test, label: Test, color: "#888888" }
+layers:
+  - id: production-installations
+    family: production
+    label: Installations de production
+    geometryType: point
+    renderMode: features
+    minZoom: 6
+    datasets: [odre-registre-production]
+  - { id: test-zones, family: test, label: Zones de test, geometryType: polygon, renderMode: features, datasets: [test-zones] }

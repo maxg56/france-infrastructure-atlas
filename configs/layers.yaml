@@ -1,6 +1,19 @@
 # Catalogue des Couches de l'atlas, groupées par Famille.
 # Le frontend construit le panneau des couches, les filtres et la légende
 # uniquement à partir de ce fichier (servi par GET /api/v1/layers).
-# Les couches sont ajoutées au fil des tickets d'ingestion.
-families: []
-layers: []
+families:
+  - id: production
+    label: Production énergétique
+    color: "#f5a524"
+
+layers:
+  - id: production-installations
+    family: production
+    label: Installations de production (≥ 1 MW)
+    geometryType: point
+    renderMode: features
+    # Le registre compte ~8 500 installations ≥ 1 MW : on ne les charge qu'à
+    # l'échelle régionale, jamais pour toute la France à chaque déplacement.
+    minZoom: 6
+    datasets: [odre-registre-production]
+    exportAllowed: true

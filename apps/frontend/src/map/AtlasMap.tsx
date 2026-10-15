@@ -5,7 +5,18 @@ import {
   ScaleControl,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef } from 'react'
+import './maplibreWorker'
+import { useEffect, useRef, useState } from 'react'
+import type { Family, Layer } from '../api/types'
+import type { LayerStatus } from '../layers/status'
+import { FeatureLayerManager } from './featureLayers'
+
+declare global {
+  interface Window {
+    /** The map instance, for debugging and end-to-end tests. */
+    __atlasMap?: MapLibreMap
+  }
+}
 
 /** Metropolitan France, Corsica included. */
 const FRANCE_BOUNDS: LngLatBoundsLike = [
@@ -18,8 +29,20 @@ const BASEMAP_STYLE_URL =
   import.meta.env.VITE_BASEMAP_STYLE_URL ||
   'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 
-export function AtlasMap() {
+interface Props {
+  layers: Layer[]
+  families: Family[]
+  onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
+}
+
+export function AtlasMap({ layers, families, onLayerStatus }: Props) {
   const container = useRef<HTMLDivElement>(null)
+  const [manager, setManager] = useState<FeatureLayerManager>()
+  // The manager is created once; keep it calling the latest callback.
+  const onLayerStatusRef = useRef(onLayerStatus)
+  useEffect(() => {
+    onLayerStatusRef.current = onLayerStatus
+  })
 
   useEffect(() => {
     if (!container.current) return
@@ -32,12 +55,29 @@ export function AtlasMap() {
     })
     map.addControl(new NavigationControl(), 'top-right')
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
-    return () => map.remove()
+    window.__atlasMap = map
+
+    let layerManager: FeatureLayerManager | undefined
+    map.once('load', () => {
+      layerManager = new FeatureLayerManager(map, (id, status) => onLayerStatusRef.current(id, status))
+      setManager(layerManager)
+    })
+    return () => {
+      layerManager?.destroy()
+      map.remove()
+      delete window.__atlasMap
+    }
   }, [])
 
+  useEffect(() => {
+    manager?.sync(layers, families)
+  }, [manager, layers, families])
+
   return (
-    <section aria-label="Carte" className="relative min-w-0 flex-1">
-      <div ref={container} className="absolute inset-0" />
+    <section aria-label="Carte" className="min-w-0 flex-1">
+      {/* Sized with h-full, not absolute positioning: MapLibre's unlayered
+          `.maplibregl-map { position: relative }` overrides Tailwind's layered utilities. */}
+      <div ref={container} className="h-full w-full" />
     </section>
   )
 }

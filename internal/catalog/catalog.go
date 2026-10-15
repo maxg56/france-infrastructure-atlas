@@ -188,3 +188,13 @@ func (c *Catalog) validate() error {
 	}
 	return errors.Join(errs...)
 }
+
+// HasLayer reports whether the catalog declares a layer with this id.
+func (c *Catalog) HasLayer(id string) bool {
+	for _, l := range c.Layers {
+		if l.ID == id {
+			return true
+		}
+	}
+	return false
+}

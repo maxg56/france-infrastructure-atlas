@@ -1,4 +1,5 @@
-// Types of the REST API contract (mirrors GET /api/v1/layers).
+// Types of the REST API contract.
+import type { Feature, Geometry } from 'geojson'
 
 export type RenderMode = 'tiles' | 'features'
 export type GeometryType = 'point' | 'line' | 'polygon'
@@ -43,4 +44,21 @@ export interface Catalog {
 
 export interface ApiErrorBody {
   error: { code: string; message: string }
+}
+
+export interface InfrastructureProperties {
+  name: string
+  dataset: string
+  subcategory?: string
+  region?: string
+  departement?: string
+  [attribute: string]: unknown
+}
+
+export interface InfrastructurePage {
+  type: 'FeatureCollection'
+  features: Feature<Geometry, InfrastructureProperties>[]
+  nextCursor: string | null
+  /** Present on the first page only. */
+  total?: number
 }

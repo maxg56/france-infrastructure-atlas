@@ -1,0 +1,44 @@
+{
+ "families": [
+  {
+   "id": "production",
+   "label": "Production énergétique",
+   "color": "#f5a524"
+  },
+  {
+   "id": "ferroviaire",
+   "label": "Réseau ferroviaire",
+   "color": "#22c55e"
+  }
+ ],
+ "layers": [
+  {
+   "id": "production-installations",
+   "family": "production",
+   "label": "Installations de production",
+   "geometryType": "point",
+   "renderMode": "features",
+   "minZoom": 6,
+   "maxZoom": 24,
+   "datasets": [
+    "odre-registre-production"
+   ],
+   "exportAllowed": true,
+   "filters": []
+  },
+  {
+   "id": "gares",
+   "family": "ferroviaire",
+   "label": "Gares",
+   "geometryType": "point",
+   "renderMode": "features",
+   "minZoom": 6,
+   "maxZoom": 24,
+   "datasets": [
+    "sncf-gares"
+   ],
+   "exportAllowed": true,
+   "filters": []
+  }
+ ]
+}

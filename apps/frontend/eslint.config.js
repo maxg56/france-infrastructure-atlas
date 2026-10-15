@@ -11,4 +11,9 @@ export default tseslint.config(
   {
     languageOptions: { globals: globals.browser },
   },
+  {
+    // Tests assert on fixtures they control.
+    files: ['e2e/**', 'src/**/*.test.ts'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
 )

@@ -1,5 +1,5 @@
 // The data client: the only module that knows the API contract.
-import type { ApiErrorBody, Catalog } from './types'
+import type { ApiErrorBody, Catalog, InfrastructurePage } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -29,4 +29,45 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export function fetchCatalog(signal?: AbortSignal): Promise<Catalog> {
   return getJSON<Catalog>('/api/v1/layers', signal)
+}
+
+export interface InfrastructureQuery {
+  layer: string
+  bbox: readonly [number, number, number, number]
+  limit?: number
+  cursor?: string
+}
+
+export function fetchInfrastructures(
+  q: InfrastructureQuery,
+  signal?: AbortSignal,
+): Promise<InfrastructurePage> {
+  const params = new URLSearchParams({ layer: q.layer, bbox: q.bbox.join(',') })
+  if (q.limit !== undefined) params.set('limit', String(q.limit))
+  if (q.cursor !== undefined) params.set('cursor', q.cursor)
+  return getJSON<InfrastructurePage>(`/api/v1/infrastructures?${params}`, signal)
+}
+
+/**
+ * Loads every infrastructure of a layer in the bbox, following cursors up to
+ * `maxPages`. `complete` is false when the cap truncated the result.
+ */
+export async function fetchInfrastructuresInView(
+  layer: string,
+  bbox: readonly [number, number, number, number],
+  signal: AbortSignal,
+  { pageSize = 2000, maxPages = 5 } = {},
+): Promise<{ features: InfrastructurePage['features']; complete: boolean }> {
+  const features: InfrastructurePage['features'] = []
+  let cursor: string | undefined
+  for (let page = 0; page < maxPages; page++) {
+    const res = await fetchInfrastructures(
+      { layer, bbox, limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
+      signal,
+    )
+    features.push(...res.features)
+    if (res.nextCursor === null) return { features, complete: true }
+    cursor = res.nextCursor
+  }
+  return { features, complete: false }
 }

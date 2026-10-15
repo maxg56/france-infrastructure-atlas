@@ -8,17 +8,14 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
 )
 
-// Pinger is the part of the database the API needs for health checks.
-type Pinger interface {
-	Ping(ctx context.Context) error
-}
-
 // Deps are the API's collaborators.
 type Deps struct {
-	DB      Pinger
+	DB      *pgxpool.Pool
 	Catalog *catalog.Catalog
 }
 
@@ -27,6 +24,7 @@ func New(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	get(mux, "/api/health", d.health)
 	get(mux, "/api/v1/layers", d.layers)
+	get(mux, "/api/v1/infrastructures", d.infrastructures)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "route inconnue : "+r.Method+" "+r.URL.Path)
 	})

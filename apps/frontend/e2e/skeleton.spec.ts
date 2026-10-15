@@ -8,6 +8,11 @@ test('shows the app shell and a map of France', async ({ page }) => {
   await expect(page.getByRole('banner')).toContainText('France Infrastructure Atlas')
   const map = page.getByRole('region', { name: 'Carte' })
   await expect(map.locator('canvas.maplibregl-canvas')).toBeVisible()
+  // The map must fill its area, not collapse to a sliver.
+  const box = await map.locator('canvas.maplibregl-canvas').boundingBox()
+  const area = await map.boundingBox()
+  expect(box!.height).toBeGreaterThan(area!.height * 0.9)
+  await expect(map.getByRole('button', { name: 'Zoom in' })).toBeInViewport()
   await expect(page.getByRole('complementary', { name: 'Détails' })).toContainText(
     'Sélectionnez un élément',
   )

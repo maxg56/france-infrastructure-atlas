@@ -1,0 +1,243 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-0",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.8,
+     45.74
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 0",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 10
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-1",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.812,
+     45.74
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 1",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 11
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-2",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.824,
+     45.74
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 2",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 12
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-3",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.836,
+     45.74
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 3",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 13
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-4",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.8,
+     45.752
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 4",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 14
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-5",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.812,
+     45.752
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 5",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 15
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-6",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.824,
+     45.752
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 6",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 16
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-7",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.836,
+     45.752
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 7",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 17
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-8",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.8,
+     45.764
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 8",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 18
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-9",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.812,
+     45.764
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 9",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 19
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-10",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.824,
+     45.764
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 10",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 20
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:lyon-11",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.836,
+     45.764
+    ]
+   },
+   "properties": {
+    "name": "Centrale Lyon 11",
+    "dataset": "odre-registre-production",
+    "subcategory": "hydraulique",
+    "puissance_mw": 21
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:cruas",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.7597,
+     44.6578
+    ]
+   },
+   "properties": {
+    "name": "Cruas",
+    "dataset": "odre-registre-production",
+    "subcategory": "nucleaire",
+    "puissance_mw": 915
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:rance",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.0237,
+     48.6175
+    ]
+   },
+   "properties": {
+    "name": "Usine marémotrice de la Rance",
+    "dataset": "odre-registre-production",
+    "subcategory": "energies-marines",
+    "puissance_mw": 240
+   }
+  }
+ ]
+}

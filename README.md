@@ -15,11 +15,22 @@ L'application est servie sur <http://localhost:8000>. Le frontend est le seul
 service exposé ; il relaie `/api` vers l'API Go, et PostGIS reste sur le réseau
 interne.
 
+Pour charger les données (le `worker` est dans l'image de l'API) :
+
+```sh
+docker compose -f compose.dev.yaml exec api /app/worker communes
+docker compose -f compose.dev.yaml exec api /app/worker import odre-registre-production
+docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
+```
+
+Les sources, leurs licences et leurs limites sont décrites dans
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+
 ## Développer
 
 | Partie   | Emplacement      | Commandes                                                    |
 |----------|------------------|--------------------------------------------------------------|
-| API Go   | `apps/api`, `internal/` | `go run ./apps/api` (avec `ATLAS_DATABASE_URL`), `go test ./...` |
+| API Go et worker | `apps/api`, `apps/worker`, `internal/` | `go run ./apps/api` (avec `ATLAS_DATABASE_URL`), `go test ./...` |
 | Frontend | `apps/frontend`  | `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` |
 
 Pour le frontend en mode dev (`pnpm dev`), Vite relaie `/api` vers
@@ -43,5 +54,6 @@ Deux seams, et seulement deux :
 |----------------------|-------------------------------------------------|
 | `GET /api/health`    | État de l'API et de la base (`503` si la base est injoignable) |
 | `GET /api/v1/layers` | Catalogue des Familles et Couches               |
+| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

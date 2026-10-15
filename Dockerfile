@@ -1,19 +1,21 @@
 # syntax=docker/dockerfile:1
-# One Dockerfile, two deployable targets: `api` and `frontend`.
+# One Dockerfile, two deployable targets: `api` (also holds /app/worker) and `frontend`.
 
-# ---- Go API -----------------------------------------------------------------
+# ---- Go API + worker (same image, two binaries) ------------------------------
 FROM golang:1.27-alpine AS api-build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY apps/api ./apps/api
+COPY apps/worker ./apps/worker
 COPY internal ./internal
 COPY migrations ./migrations
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./apps/api
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./apps/api \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/worker ./apps/worker
 
 FROM gcr.io/distroless/static-debian12:nonroot AS api
 WORKDIR /app
-COPY --from=api-build /out/api /app/api
+COPY --from=api-build /out/api /out/worker /app/
 COPY configs /app/configs
 ENV ATLAS_HTTP_ADDR=:8080 \
     ATLAS_LAYER_CATALOG=/app/configs/layers.yaml
