@@ -35,6 +35,12 @@ export interface Layer {
   datasets: string[]
   exportAllowed: boolean
   filters: LayerFilter[]
+  style?: LayerStyle
+}
+
+export interface LayerStyle {
+  /** Point symbol area proportional to a numeric attribute, from 0 to max. */
+  sizeBy?: { attribute: string; max: number }
 }
 
 export interface Catalog {

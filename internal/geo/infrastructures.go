@@ -21,9 +21,20 @@ type Query struct {
 	BBox        *BBox
 	Region      string
 	Departement string
+	Attributes  []AttributeFilter
 	Limit       int
 	// After is the decoded cursor: the last id of the previous page.
 	After string
+}
+
+// AttributeFilter restricts an attribute. Exactly one of Values (enum),
+// Min/Max (range) or Bool (boolean) is set. The attribute "subcategory" is the
+// Infrastructure's subcategory; any other name is a public attribute.
+type AttributeFilter struct {
+	Attribute string
+	Values    []string
+	Min, Max  *float64
+	Bool      *bool
 }
 
 // Feature is a GeoJSON Feature.
@@ -86,6 +97,38 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 	if q.Departement != "" {
 		args = append(args, q.Departement)
 		where = append(where, fmt.Sprintf("i.departement = $%d", len(args)))
+	}
+	for _, f := range q.Attributes {
+		if f.Attribute == "subcategory" && f.Values == nil {
+			return Page{}, fmt.Errorf("list infrastructures: subcategory only supports enum filters")
+		}
+		var text, number string
+		key := 0
+		if f.Attribute == "subcategory" {
+			text = "i.subcategory"
+		} else {
+			args = append(args, f.Attribute)
+			key = len(args)
+			text = fmt.Sprintf("(i.attributes ->> $%d::text)", key)
+			number = fmt.Sprintf("(CASE WHEN jsonb_typeof(i.attributes -> $%[1]d::text) = 'number' THEN (i.attributes -> $%[1]d::text)::numeric END)", key)
+		}
+		switch {
+		case f.Values != nil:
+			args = append(args, f.Values)
+			where = append(where, fmt.Sprintf("%s = ANY($%d)", text, len(args)))
+		case f.Bool != nil:
+			args = append(args, *f.Bool)
+			where = append(where, fmt.Sprintf("(i.attributes -> $%d::text) = to_jsonb($%d::boolean)", key, len(args)))
+		default:
+			if f.Min != nil {
+				args = append(args, *f.Min)
+				where = append(where, fmt.Sprintf("%s >= $%d", number, len(args)))
+			}
+			if f.Max != nil {
+				args = append(args, *f.Max)
+				where = append(where, fmt.Sprintf("%s <= $%d", number, len(args)))
+			}
+		}
 	}
 	from := "FROM infrastructures i JOIN datasets d ON d.id = i.dataset_id WHERE " + strings.Join(where, " AND ")
 

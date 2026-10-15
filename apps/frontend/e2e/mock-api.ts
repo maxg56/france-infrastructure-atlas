@@ -64,20 +64,36 @@ export async function mockApi(page: Page, overrides: ApiRoutes): Promise<URL[]> 
   return requested
 }
 
-/** Answers /api/v1/infrastructures per layer, filtering fixtures by bbox. */
+type FixtureFeature = { geometry: { coordinates: [number, number] }; properties: Record<string, unknown> }
+
+/** Applies the API's attr.* filters to a fixture feature, like the real API. */
+function matchesAttributes(f: FixtureFeature, params: URLSearchParams): boolean {
+  for (const [key, value] of params) {
+    if (!key.startsWith('attr.')) continue
+    const [attr, bound] = key.slice(5).split('.') as [string, string | undefined]
+    const actual = f.properties[attr]
+    if (bound === 'min' && !(typeof actual === 'number' && actual >= Number(value))) return false
+    if (bound === 'max' && !(typeof actual === 'number' && actual <= Number(value))) return false
+    if (bound === undefined && !value.split(',').includes(String(actual))) return false
+  }
+  return true
+}
+
+/** Answers /api/v1/infrastructures per layer, filtering fixtures by bbox and attributes. */
 export function infrastructuresByLayer(layers: Record<string, Reply>) {
   return (url: URL): Reply => {
     const reply = layers[url.searchParams.get('layer') ?? '']
     if (reply === undefined) return { status: 400, body: { error: { code: 'invalid_parameter', message: 'layer' } } }
     if (isStatusReply(reply) || Array.isArray(reply)) return reply
     const bbox = url.searchParams.get('bbox')?.split(',').map(Number)
-    const features = (reply.features as { geometry: { coordinates: [number, number] } }[]).filter(
+    const features = (reply.features as FixtureFeature[]).filter(
       (f) =>
-        !bbox ||
-        (f.geometry.coordinates[0] >= bbox[0]! &&
-          f.geometry.coordinates[1] >= bbox[1]! &&
-          f.geometry.coordinates[0] <= bbox[2]! &&
-          f.geometry.coordinates[1] <= bbox[3]!),
+        matchesAttributes(f, url.searchParams) &&
+        (!bbox ||
+          (f.geometry.coordinates[0] >= bbox[0]! &&
+            f.geometry.coordinates[1] >= bbox[1]! &&
+            f.geometry.coordinates[0] <= bbox[2]! &&
+            f.geometry.coordinates[1] <= bbox[3]!)),
     )
     return { type: 'FeatureCollection', features, nextCursor: null, total: features.length }
   }

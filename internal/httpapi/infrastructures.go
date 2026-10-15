@@ -42,9 +42,15 @@ func (d Deps) parseQuery(r *http.Request) (geo.Query, error) {
 	if q.Layer == "" {
 		return q, errors.New("paramètre layer obligatoire")
 	}
-	if !d.Catalog.HasLayer(q.Layer) {
+	layer, ok := d.Catalog.Layer(q.Layer)
+	if !ok {
 		return q, errors.New("couche inconnue : " + q.Layer)
 	}
+	attrs, err := parseAttributeFilters(layer, p)
+	if err != nil {
+		return q, err
+	}
+	q.Attributes = attrs
 	if v := p.Get("bbox"); v != "" {
 		bbox, err := parseBBox(v)
 		if err != nil {

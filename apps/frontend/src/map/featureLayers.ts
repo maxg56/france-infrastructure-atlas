@@ -1,11 +1,10 @@
-import type { FeatureCollection } from 'geojson'
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import type { Feature } from 'geojson'
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { fetchInfrastructuresInView, type QueryParams } from '../api/client'
 import type { Family, Layer } from '../api/types'
 import type { LayerStatus } from '../layers/status'
 import { type BBox, type LoadedArea, padBBox, shouldFetch } from './viewport'
 
-const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 const LABEL_FONT = ['Montserrat Medium', 'Open Sans Bold', 'Noto Sans Regular']
 
 export const sourceId = (layer: Layer) => `layer:${layer.id}`
@@ -15,15 +14,58 @@ interface Active {
   params: QueryParams
   /** Stable serialization of params, to detect filter changes. */
   paramsKey: string
+  color: string
   loaded?: LoadedArea
+  features: Feature[]
   controller?: AbortController
 }
 
 /** A layer to display, with the filters to apply to it. */
 export interface LayerRequest {
   layer: Layer
+  /** Query parameters for the API (territory and attribute filters). */
   params: QueryParams
+  /** The attribute filters as a MapLibre expression, applied at once. */
+  filter: ExpressionSpecification | null
 }
+
+const UNCLUSTERED: ExpressionSpecification = ['!', ['has', 'point_count']]
+
+/** Circle radius: area proportional to the attribute (radius ∝ √value). */
+function pointRadius(layer: Layer): ExpressionSpecification | number {
+  const sizeBy = layer.style?.sizeBy
+  if (!sizeBy) return 6
+  return [
+    'interpolate',
+    ['linear'],
+    ['sqrt', ['max', ['to-number', ['get', sizeBy.attribute], 0], 0]],
+    0,
+    4,
+    Math.sqrt(sizeBy.max),
+    20,
+  ]
+}
+
+/** Whether the feature's extent intersects the box. */
+function inBounds(f: Feature, [w, s, e, n]: BBox): boolean {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  const visit = (c: unknown): void => {
+    if (Array.isArray(c) && typeof c[0] === 'number') {
+      const [x, y] = c as [number, number]
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y)
+    } else if (Array.isArray(c)) {
+      c.forEach(visit)
+    }
+  }
+  if (f.geometry.type === 'GeometryCollection') f.geometry.geometries.forEach((g) => visit('coordinates' in g ? g.coordinates : []))
+  else visit(f.geometry.coordinates)
+  return minX <= e && maxX >= w && minY <= n && maxY >= s
+}
+
+/** Non-attribute parameters (territory): changing them invalidates loaded data. */
+const baseKeyOf = (params: QueryParams) =>
+  keyOf(Object.fromEntries(Object.entries(params).filter(([k]) => !k.startsWith('attr.'))))
 
 const keyOf = (params: QueryParams) =>
   JSON.stringify(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)))
@@ -55,20 +97,27 @@ export class FeatureLayerManager {
     for (const [id, entry] of this.active) {
       if (!wanted.has(id)) this.remove(entry)
     }
-    for (const { layer, params } of wanted.values()) {
+    for (const { layer, params, filter } of wanted.values()) {
       const entry = this.active.get(layer.id)
       if (!entry) {
         const color = families.find((f) => f.id === layer.family)?.color ?? '#94a3b8'
-        this.add(layer, params, color)
-      } else if (entry.paramsKey !== keyOf(params)) {
-        entry.controller?.abort()
-        entry.params = params
-        entry.paramsKey = keyOf(params)
-        delete entry.loaded
-        // Never show data from the previous filters, even if the reload fails.
-        this.map.getSource<GeoJSONSource>(sourceId(layer))?.setData(EMPTY)
-        this.refresh(entry)
+        this.add(layer, params, filter, color)
+        continue
       }
+      if (entry.paramsKey === keyOf(params)) continue
+      entry.controller?.abort()
+      const sameBase = baseKeyOf(entry.params) === baseKeyOf(params)
+      entry.params = params
+      entry.paramsKey = keyOf(params)
+      delete entry.loaded
+      if (!sameBase) {
+        // Another territory: never show data from the previous one, even if the reload fails.
+        entry.features = []
+      }
+      // Attribute filters apply at once to what is loaded (clusters included),
+      // while the server reloads.
+      this.setSource(entry, filter)
+      this.refresh(entry)
     }
   }
 
@@ -78,14 +127,30 @@ export class FeatureLayerManager {
     this.active.clear()
   }
 
-  private add(layer: Layer, params: QueryParams, color: string): void {
+  private add(layer: Layer, params: QueryParams, filter: ExpressionSpecification | null, color: string): Active {
+    const entry: Active = { layer, params, paramsKey: keyOf(params), color, features: [] }
+    this.active.set(layer.id, entry)
+    this.setSource(entry, filter)
+    this.refresh(entry)
+    return entry
+  }
+
+  /**
+   * (Re)creates the layer's source and map layers. A GeoJSON source filters
+   * before clustering, so cluster counts follow the filter too, but its filter
+   * can only be set at creation.
+   */
+  private setSource(entry: Active, filter: ExpressionSpecification | null): void {
+    const { layer, color } = entry
     const id = sourceId(layer)
+    this.removeFromMap(layer)
     this.map.addSource(id, {
       type: 'geojson',
-      data: EMPTY,
+      data: { type: 'FeatureCollection', features: entry.features },
       cluster: true,
       clusterRadius: 40,
       clusterMaxZoom: 12,
+      ...(filter ? { filter } : {}),
     })
     const zoomRange = { minzoom: layer.minZoom, maxzoom: layer.maxZoom }
     this.map.addLayer({
@@ -115,27 +180,29 @@ export class FeatureLayerManager {
       id: `${id}:points`,
       type: 'circle',
       source: id,
-      filter: ['!', ['has', 'point_count']],
+      filter: UNCLUSTERED,
       ...zoomRange,
       paint: {
         'circle-color': color,
-        'circle-radius': 6,
+        'circle-opacity': 0.9,
+        'circle-radius': pointRadius(layer),
         'circle-stroke-color': '#0f172a',
         'circle-stroke-width': 1.5,
       },
     })
-    const entry: Active = { layer, params, paramsKey: keyOf(params) }
-    this.active.set(layer.id, entry)
-    this.refresh(entry)
   }
 
-  private remove(entry: Active): void {
-    entry.controller?.abort()
-    const id = sourceId(entry.layer)
+  private removeFromMap(layer: Layer): void {
+    const id = sourceId(layer)
     for (const suffix of ['points', 'cluster-count', 'clusters']) {
       if (this.map.getLayer(`${id}:${suffix}`)) this.map.removeLayer(`${id}:${suffix}`)
     }
     if (this.map.getSource(id)) this.map.removeSource(id)
+  }
+
+  private remove(entry: Active): void {
+    entry.controller?.abort()
+    this.removeFromMap(entry.layer)
     this.active.delete(entry.layer.id)
     this.onStatus(entry.layer.id, undefined)
   }
@@ -161,7 +228,11 @@ export class FeatureLayerManager {
       // A request still in flight targets a view we have left: drop it, or its
       // late answer would replace the data that covers this one.
       entry.controller?.abort()
-      this.onStatus(layer.id, { kind: 'ready', complete: entry.loaded?.complete ?? true })
+      this.onStatus(layer.id, {
+        kind: 'ready',
+        complete: entry.loaded?.complete ?? true,
+        inView: entry.features.filter((f) => inBounds(f, view)).length,
+      })
       return
     }
 
@@ -177,7 +248,12 @@ export class FeatureLayerManager {
         const source = this.map.getSource<GeoJSONSource>(sourceId(layer))
         source?.setData({ type: 'FeatureCollection', features })
         entry.loaded = { bbox, complete, zoom }
-        this.onStatus(layer.id, { kind: 'ready', complete })
+        entry.features = features
+        this.onStatus(layer.id, {
+          kind: 'ready',
+          complete,
+          inView: features.filter((f) => inBounds(f, view)).length,
+        })
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return

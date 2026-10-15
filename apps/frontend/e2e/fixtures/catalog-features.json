@@ -24,7 +24,39 @@
     "odre-registre-production"
    ],
    "exportAllowed": true,
-   "filters": []
+   "filters": [
+    {
+     "attribute": "subcategory",
+     "label": "Filière",
+     "kind": "enum",
+     "values": [
+      {
+       "value": "nucleaire",
+       "label": "Nucléaire"
+      },
+      {
+       "value": "hydraulique",
+       "label": "Hydraulique"
+      },
+      {
+       "value": "energies-marines",
+       "label": "Énergies marines"
+      }
+     ]
+    },
+    {
+     "attribute": "puissance_mw",
+     "label": "Puissance installée",
+     "kind": "range",
+     "unit": "MW"
+    }
+   ],
+   "style": {
+    "sizeBy": {
+     "attribute": "puissance_mw",
+     "max": 1500
+    }
+   }
   },
   {
    "id": "gares",

@@ -56,6 +56,6 @@ Deux seams, et seulement deux :
 | `GET /api/v1/layers` | Catalogue des Familles et Couches               |
 | `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
 | `GET /api/v1/search?q=` | Recherche de lieux (régions, départements, communes) sans tenir compte de la casse ni des accents ; 10 résultats au plus |
-| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
+| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

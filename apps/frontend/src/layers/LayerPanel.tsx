@@ -1,5 +1,7 @@
 import type { Catalog, Layer } from '../api/types'
+import type { LayerFilterValues } from './filters'
 import { groupLayersByFamily } from './group'
+import { LayerFilters } from './LayerFilters'
 import { Legend } from './Legend'
 import type { LayerStatus, LayerStatuses } from './status'
 import { TerritoryFilter, type TerritorySelection } from './TerritoryFilter'
@@ -12,6 +14,8 @@ interface Props {
   active: ReadonlySet<string>
   statuses: LayerStatuses
   onToggle: (layerId: string, active: boolean) => void
+  filters: Readonly<Record<string, LayerFilterValues>>
+  onFilter: (layerId: string, values: LayerFilterValues) => void
 }
 
 interface PanelProps extends Props {
@@ -20,7 +24,8 @@ interface PanelProps extends Props {
   onTerritory: (value: TerritorySelection, focus: Territory | undefined) => void
 }
 
-export function LayerPanel({ state, active, statuses, onToggle, territories, territory, onTerritory }: PanelProps) {
+export function LayerPanel({ territories, territory, onTerritory, ...props }: PanelProps) {
+  const { state, active } = props
   return (
     <aside
       aria-label="Couches"
@@ -28,13 +33,13 @@ export function LayerPanel({ state, active, statuses, onToggle, territories, ter
     >
       <TerritoryFilter state={territories} value={territory} onChange={onTerritory} />
       <h2 className="text-sm font-semibold tracking-wide text-slate-400 uppercase">Couches</h2>
-      <LayerPanelBody state={state} active={active} statuses={statuses} onToggle={onToggle} />
+      <LayerPanelBody {...props} />
       {state.status === 'ready' && <Legend catalog={state.catalog} active={active} />}
     </aside>
   )
 }
 
-function LayerPanelBody({ state, active, statuses, onToggle }: Props) {
+function LayerPanelBody({ state, ...props }: Props) {
   switch (state.status) {
     case 'loading':
       return (
@@ -50,7 +55,7 @@ function LayerPanelBody({ state, active, statuses, onToggle }: Props) {
         </p>
       )
     case 'ready':
-      return <Families catalog={state.catalog} active={active} statuses={statuses} onToggle={onToggle} />
+      return <Families catalog={state.catalog} {...props} />
   }
 }
 
@@ -59,6 +64,8 @@ function Families({
   active,
   statuses,
   onToggle,
+  filters,
+  onFilter,
 }: { catalog: Catalog } & Omit<Props, 'state'>) {
   const groups = groupLayersByFamily(catalog)
   if (groups.length === 0) {
@@ -78,6 +85,8 @@ function Families({
             active={active.has(layer.id)}
             status={statuses[layer.id]}
             onToggle={onToggle}
+            filters={filters[layer.id] ?? {}}
+            onFilter={onFilter}
           />
         ))}
       </ul>
@@ -90,11 +99,15 @@ function LayerItem({
   active,
   status,
   onToggle,
+  filters,
+  onFilter,
 }: {
   layer: Layer
   active: boolean
   status: LayerStatus | undefined
   onToggle: Props['onToggle']
+  filters: LayerFilterValues
+  onFilter: Props['onFilter']
 }) {
   return (
     <li>
@@ -108,6 +121,7 @@ function LayerItem({
         {layer.label}
       </label>
       {active && status && <StatusLine status={status} />}
+      {active && <LayerFilters layer={layer} values={filters} onChange={(v) => onFilter(layer.id, v)} />}
     </li>
   )
 }
@@ -127,9 +141,11 @@ function StatusLine({ status }: { status: LayerStatus }) {
         </p>
       )
     case 'ready':
-      return status.complete ? null : (
-        <p className="mt-1 pl-6 text-xs text-amber-300">
-          Affichage partiel : zoomez pour tout voir.
+      return (
+        <p className="mt-1 pl-6 text-xs text-slate-400">
+          {status.complete ? '' : '≥ '}
+          {status.inView.toLocaleString('fr-FR')} dans la vue
+          {!status.complete && <span className="block text-amber-300">Affichage partiel : zoomez pour tout voir.</span>}
         </p>
       )
     case 'error':

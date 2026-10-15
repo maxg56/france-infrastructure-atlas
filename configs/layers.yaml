@@ -1,6 +1,10 @@
 # Catalogue des Couches de l'atlas, groupées par Famille.
 # Le frontend construit le panneau des couches, les filtres et la légende
 # uniquement à partir de ce fichier (servi par GET /api/v1/layers).
+#
+# Filtres : `attribute` est un attribut public de la couche, ou `subcategory`
+# (toujours énuméré). Types : enum (valeurs déclarées), range (bornes
+# numériques, `unit` facultative), boolean.
 families:
   - id: production
     label: Production énergétique
@@ -12,8 +16,27 @@ layers:
     label: Installations de production (≥ 1 MW)
     geometryType: point
     renderMode: features
-    # Le registre compte ~8 500 installations ≥ 1 MW : on ne les charge qu'à
-    # l'échelle régionale, jamais pour toute la France à chaque déplacement.
+    # Le registre compte ~8 300 installations ≥ 1 MW en métropole : on ne les
+    # charge qu'à l'échelle régionale, jamais pour toute la France à chaque déplacement.
     minZoom: 6
     datasets: [odre-registre-production]
     exportAllowed: true
+    style:
+      # Surface du symbole proportionnelle à la puissance (plus gros groupe : ~1 700 MW).
+      sizeBy: { attribute: puissance_mw, max: 1700 }
+    filters:
+      - attribute: subcategory
+        label: Filière
+        kind: enum
+        values:
+          - { value: nucleaire, label: Nucléaire }
+          - { value: hydraulique, label: Hydraulique }
+          - { value: eolien, label: Éolien }
+          - { value: solaire, label: Solaire }
+          - { value: bioenergies, label: Bioénergies }
+          - { value: thermique, label: Thermique non renouvelable }
+          - { value: stockage, label: Stockage non hydraulique }
+          - { value: energies-marines, label: Énergies marines }
+          - { value: geothermie, label: Géothermie }
+          - { value: autre, label: Autre }
+      - { attribute: puissance_mw, label: Puissance installée, kind: range, unit: MW }

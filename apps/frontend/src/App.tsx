@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { PlaceResult, Territory } from './api/types'
+import { type LayerFilterValues, toMapLibreFilter, toQueryParams } from './layers/filters'
 import { LayerPanel } from './layers/LayerPanel'
 import type { LayerStatus, LayerStatuses } from './layers/status'
 import type { TerritorySelection } from './layers/TerritoryFilter'
@@ -20,6 +21,11 @@ export function App() {
   const [statuses, setStatuses] = useState<LayerStatuses>({})
   const [territory, setTerritory] = useState<TerritorySelection>({})
   const [focus, setFocus] = useState<MapFocus>()
+  const [filters, setFilters] = useState<Readonly<Record<string, LayerFilterValues>>>({})
+
+  const setLayerFilters = useCallback((layerId: string, values: LayerFilterValues) => {
+    setFilters((prev) => ({ ...prev, [layerId]: values }))
+  }, [])
 
   const toggle = useCallback((layerId: string, on: boolean) => {
     setActive((prev) => {
@@ -47,11 +53,20 @@ export function App() {
 
   const requests = useMemo<LayerRequest[]>(() => {
     if (catalog.status !== 'ready') return []
-    const params: Record<string, string> = {}
-    if (territory.region) params.region = territory.region
-    if (territory.departement) params.departement = territory.departement
-    return catalog.catalog.layers.filter((l) => active.has(l.id)).map((layer) => ({ layer, params }))
-  }, [catalog, active, territory])
+    const territoryParams: Record<string, string> = {}
+    if (territory.region) territoryParams.region = territory.region
+    if (territory.departement) territoryParams.departement = territory.departement
+    return catalog.catalog.layers
+      .filter((l) => active.has(l.id))
+      .map((layer) => {
+        const values = filters[layer.id] ?? {}
+        return {
+          layer,
+          params: { ...territoryParams, ...toQueryParams(layer, values) },
+          filter: toMapLibreFilter(layer, values),
+        }
+      })
+  }, [catalog, active, territory, filters])
   const families = useMemo(() => (catalog.status === 'ready' ? catalog.catalog.families : []), [catalog])
 
   return (
@@ -63,6 +78,8 @@ export function App() {
           active={active}
           statuses={statuses}
           onToggle={toggle}
+          filters={filters}
+          onFilter={setLayerFilters}
           territories={territories}
           territory={territory}
           onTerritory={chooseTerritory}

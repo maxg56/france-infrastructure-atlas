@@ -160,6 +160,8 @@ func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 		"duplicate filter":    "testdata/invalid-duplicate-filter.yaml",
 		"empty family id":     "testdata/invalid-empty-family-id.yaml",
 		"zoom above 24":       "testdata/invalid-zoom.yaml",
+		"subcategory range":   "testdata/invalid-subcategory-range.yaml",
+		"filter wire format":  "testdata/invalid-filter-wire.yaml",
 	}
 	for name, path := range cases {
 		t.Run(name, func(t *testing.T) {

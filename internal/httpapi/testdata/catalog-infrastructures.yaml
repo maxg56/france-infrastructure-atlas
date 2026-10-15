@@ -9,4 +9,15 @@ layers:
     renderMode: features
     minZoom: 6
     datasets: [odre-registre-production]
+    style:
+      sizeBy: { attribute: puissance_mw, max: 1500 }
+    filters:
+      - attribute: subcategory
+        label: Filière
+        kind: enum
+        values:
+          - { value: nucleaire, label: Nucléaire }
+          - { value: eolien, label: Éolien }
+          - { value: thermique, label: Thermique }
+      - { attribute: puissance_mw, label: Puissance installée, kind: range, unit: MW }
   - { id: test-zones, family: test, label: Zones de test, geometryType: polygon, renderMode: features, datasets: [test-zones] }

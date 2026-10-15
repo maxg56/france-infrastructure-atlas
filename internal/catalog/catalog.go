@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -64,6 +65,39 @@ type Layer struct {
 	Datasets      []string `json:"datasets" yaml:"datasets"`
 	ExportAllowed bool     `json:"exportAllowed" yaml:"exportAllowed"`
 	Filters       []Filter `json:"filters" yaml:"filters"`
+	Style         Style    `json:"style" yaml:"style"`
+}
+
+// Style holds the data-driven parts of a layer's symbology.
+type Style struct {
+	// SizeBy scales point symbols with a numeric attribute (area ∝ value).
+	SizeBy *SizeBy `json:"sizeBy,omitempty" yaml:"sizeBy"`
+}
+
+// SizeBy maps attribute values in [0, Max] to the symbol size range.
+type SizeBy struct {
+	Attribute string  `json:"attribute" yaml:"attribute"`
+	Max       float64 `json:"max" yaml:"max"`
+}
+
+// Filter returns the layer's filter on attribute, if declared.
+func (l Layer) Filter(attribute string) (Filter, bool) {
+	for _, f := range l.Filters {
+		if f.Attribute == attribute {
+			return f, true
+		}
+	}
+	return Filter{}, false
+}
+
+// HasValue reports whether an enum filter declares this value.
+func (f Filter) HasValue(v string) bool {
+	for _, fv := range f.Values {
+		if fv.Value == v {
+			return true
+		}
+	}
+	return false
 }
 
 // MaxSupportedZoom is the highest zoom a layer may declare.
@@ -162,12 +196,21 @@ func (c *Catalog) validate() error {
 		if l.MinZoom < 0 || l.MinZoom > l.MaxZoom || l.MaxZoom > MaxSupportedZoom {
 			errs = append(errs, fmt.Errorf("layer %q: invalid zoom range %v-%v", l.ID, l.MinZoom, l.MaxZoom))
 		}
+		if s := l.Style.SizeBy; s != nil && (s.Attribute == "" || s.Max <= 0) {
+			errs = append(errs, fmt.Errorf("layer %q: style.sizeBy needs an attribute and a positive max", l.ID))
+		}
 		attributes := map[string]bool{}
 		for _, f := range l.Filters {
+			if strings.ContainsAny(f.Attribute, ".,") {
+				errs = append(errs, fmt.Errorf("layer %q: filter attribute %q may not contain '.' or ','", l.ID, f.Attribute))
+			}
 			if f.Attribute == "" || attributes[f.Attribute] {
 				errs = append(errs, fmt.Errorf("layer %q: filter %q: missing or duplicate attribute", l.ID, f.Attribute))
 			}
 			attributes[f.Attribute] = true
+			if f.Attribute == "subcategory" && f.Kind != FilterEnum {
+				errs = append(errs, fmt.Errorf("layer %q: the subcategory filter must be an enum", l.ID))
+			}
 			switch f.Kind {
 			case FilterEnum:
 				if len(f.Values) == 0 {
@@ -175,6 +218,9 @@ func (c *Catalog) validate() error {
 				}
 				values := map[string]bool{}
 				for _, v := range f.Values {
+					if v.Value == "" || strings.Contains(v.Value, ",") {
+						errs = append(errs, fmt.Errorf("layer %q: enum filter %q: value %q is empty or contains ','", l.ID, f.Attribute, v.Value))
+					}
 					if values[v.Value] {
 						errs = append(errs, fmt.Errorf("layer %q: enum filter %q: duplicate value %q", l.ID, f.Attribute, v.Value))
 					}
@@ -189,12 +235,12 @@ func (c *Catalog) validate() error {
 	return errors.Join(errs...)
 }
 
-// HasLayer reports whether the catalog declares a layer with this id.
-func (c *Catalog) HasLayer(id string) bool {
+// Layer returns the layer with this id, if declared.
+func (c *Catalog) Layer(id string) (Layer, bool) {
 	for _, l := range c.Layers {
 		if l.ID == id {
-			return true
+			return l, true
 		}
 	}
-	return false
+	return Layer{}, false
 }
