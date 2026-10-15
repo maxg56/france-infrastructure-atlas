@@ -1,5 +1,6 @@
-/** [minLon, minLat, maxLon, maxLat] in EPSG:4326. */
-export type BBox = [number, number, number, number]
+import type { BBox } from '../api/types'
+
+export type { BBox }
 
 /** What a layer last loaded, and whether that load got every feature in it. */
 export interface LoadedArea {

@@ -1,0 +1,28 @@
+{
+ "results": [
+  {
+   "type": "commune",
+   "code": "69123",
+   "label": "Lyon",
+   "context": "Rhône · Auvergne-Rhône-Alpes",
+   "bbox": [
+    4.77,
+    45.7,
+    4.9,
+    45.81
+   ]
+  },
+  {
+   "type": "commune",
+   "code": "27377",
+   "label": "Lyons-la-Forêt",
+   "context": "Eure · Normandie",
+   "bbox": [
+    1.43,
+    49.37,
+    1.51,
+    49.43
+   ]
+  }
+ ]
+}

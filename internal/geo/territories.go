@@ -1,0 +1,107 @@
+package geo
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// Territory is a région or département with its extent.
+type Territory struct {
+	Code   string     `json:"code"`
+	Nom    string     `json:"nom"`
+	Region string     `json:"region,omitempty"`
+	BBox   [4]float64 `json:"bbox"`
+}
+
+// Territories lists régions and départements.
+type Territories struct {
+	Regions      []Territory `json:"regions"`
+	Departements []Territory `json:"departements"`
+}
+
+const bboxSQL = `round(ST_XMin(geom)::numeric, 6)::float8, round(ST_YMin(geom)::numeric, 6)::float8,
+	round(ST_XMax(geom)::numeric, 6)::float8, round(ST_YMax(geom)::numeric, 6)::float8`
+
+// Territories returns every région and département, ordered by code.
+func (s Store) Territories(ctx context.Context) (Territories, error) {
+	out := Territories{Regions: []Territory{}, Departements: []Territory{}}
+	for _, q := range []struct {
+		sql  string
+		into *[]Territory
+	}{
+		{`SELECT code, nom, '', ` + bboxSQL + ` FROM regions ORDER BY code`, &out.Regions},
+		{`SELECT code, nom, region, ` + bboxSQL + ` FROM departements ORDER BY code`, &out.Departements},
+	} {
+		rows, err := s.Pool.Query(ctx, q.sql)
+		if err != nil {
+			return Territories{}, fmt.Errorf("list territories: %w", err)
+		}
+		for rows.Next() {
+			var t Territory
+			if err := rows.Scan(&t.Code, &t.Nom, &t.Region, &t.BBox[0], &t.BBox[1], &t.BBox[2], &t.BBox[3]); err != nil {
+				rows.Close()
+				return Territories{}, err
+			}
+			*q.into = append(*q.into, t)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return Territories{}, err
+		}
+	}
+	return out, nil
+}
+
+// SearchResult is one match of a search, with the extent to zoom to.
+type SearchResult struct {
+	Type    string     `json:"type"`
+	Code    string     `json:"code"`
+	Label   string     `json:"label"`
+	Context string     `json:"context,omitempty"`
+	BBox    [4]float64 `json:"bbox"`
+}
+
+// Search finds régions, départements and communes whose name starts with q,
+// ignoring case, accents, hyphens and apostrophes. Exact matches come first,
+// then larger territories, then shorter names.
+func (s Store) Search(ctx context.Context, q string, limit int) ([]SearchResult, error) {
+	prefix := escapeLike(q) + "%"
+	rows, err := s.Pool.Query(ctx, `
+		SELECT type, code, label, context, `+bboxSQL+`
+		FROM (
+			-- atlas_normalize($2) is inlined (not shared through a CTE) so the
+			-- planner folds it into a constant and uses the *_nom_idx indexes.
+			SELECT 'region' AS type, r.code, r.nom AS label, '' AS context, r.geom, 0 AS rank
+			FROM regions r WHERE atlas_normalize(r.nom) LIKE atlas_normalize($2)
+			UNION ALL
+			SELECT 'departement', d.code, d.nom, r.nom, d.geom, 1
+			FROM departements d JOIN regions r ON r.code = d.region
+			WHERE atlas_normalize(d.nom) LIKE atlas_normalize($2)
+			UNION ALL
+			SELECT 'commune', c.code, c.nom, d.nom || ' · ' || r.nom, c.geom, 2
+			FROM communes c
+			JOIN departements d ON d.code = c.departement
+			JOIN regions r ON r.code = c.region
+			WHERE atlas_normalize(c.nom) LIKE atlas_normalize($2) AND c.geom IS NOT NULL
+		) matches
+		ORDER BY atlas_normalize(label) = atlas_normalize($1) DESC, rank, length(label), label
+		LIMIT $3`, q, prefix, limit)
+	if err != nil {
+		return nil, fmt.Errorf("search: %w", err)
+	}
+	defer rows.Close()
+	results := []SearchResult{}
+	for rows.Next() {
+		var r SearchResult
+		if err := rows.Scan(&r.Type, &r.Code, &r.Label, &r.Context, &r.BBox[0], &r.BBox[1], &r.BBox[2], &r.BBox[3]); err != nil {
+			return nil, err
+		}
+		results = append(results, r)
+	}
+	return results, rows.Err()
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}

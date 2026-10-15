@@ -17,9 +17,11 @@ type BBox struct{ MinLon, MinLat, MaxLon, MaxLat float64 }
 
 // Query selects published Infrastructures of one layer.
 type Query struct {
-	Layer string
-	BBox  *BBox
-	Limit int
+	Layer       string
+	BBox        *BBox
+	Region      string
+	Departement string
+	Limit       int
 	// After is the decoded cursor: the last id of the previous page.
 	After string
 }
@@ -76,6 +78,14 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 		args = append(args, q.BBox.MinLon, q.BBox.MinLat, q.BBox.MaxLon, q.BBox.MaxLat)
 		where = append(where, fmt.Sprintf("i.geom && ST_MakeEnvelope($%d, $%d, $%d, $%d, 4326)",
 			len(args)-3, len(args)-2, len(args)-1, len(args)))
+	}
+	if q.Region != "" {
+		args = append(args, q.Region)
+		where = append(where, fmt.Sprintf("i.region = $%d", len(args)))
+	}
+	if q.Departement != "" {
+		args = append(args, q.Departement)
+		where = append(where, fmt.Sprintf("i.departement = $%d", len(args)))
 	}
 	from := "FROM infrastructures i JOIN datasets d ON d.id = i.dataset_id WHERE " + strings.Join(where, " AND ")
 

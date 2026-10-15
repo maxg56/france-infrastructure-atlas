@@ -1,6 +1,6 @@
 import type { FeatureCollection } from 'geojson'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
-import { fetchInfrastructuresInView } from '../api/client'
+import { fetchInfrastructuresInView, type QueryParams } from '../api/client'
 import type { Family, Layer } from '../api/types'
 import type { LayerStatus } from '../layers/status'
 import { type BBox, type LoadedArea, padBBox, shouldFetch } from './viewport'
@@ -12,9 +12,21 @@ export const sourceId = (layer: Layer) => `layer:${layer.id}`
 
 interface Active {
   layer: Layer
+  params: QueryParams
+  /** Stable serialization of params, to detect filter changes. */
+  paramsKey: string
   loaded?: LoadedArea
   controller?: AbortController
 }
+
+/** A layer to display, with the filters to apply to it. */
+export interface LayerRequest {
+  layer: Layer
+  params: QueryParams
+}
+
+const keyOf = (params: QueryParams) =>
+  JSON.stringify(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)))
 
 /**
  * Keeps the map's GeoJSON sources in sync with the active `features` layers:
@@ -32,16 +44,30 @@ export class FeatureLayerManager {
     map.on('moveend', this.onMoveEnd)
   }
 
-  /** Makes exactly these layers active, keeping the ones already loaded. */
-  sync(layers: Layer[], families: Family[]): void {
-    const wanted = new Map(layers.filter((l) => l.renderMode === 'features').map((l) => [l.id, l]))
+  /**
+   * Makes exactly these layers active. Layers already loaded with the same
+   * filters keep their data; a filter change reloads the layer.
+   */
+  sync(requests: LayerRequest[], families: Family[]): void {
+    const wanted = new Map(
+      requests.filter((r) => r.layer.renderMode === 'features').map((r) => [r.layer.id, r]),
+    )
     for (const [id, entry] of this.active) {
       if (!wanted.has(id)) this.remove(entry)
     }
-    for (const layer of wanted.values()) {
-      if (!this.active.has(layer.id)) {
+    for (const { layer, params } of wanted.values()) {
+      const entry = this.active.get(layer.id)
+      if (!entry) {
         const color = families.find((f) => f.id === layer.family)?.color ?? '#94a3b8'
-        this.add(layer, color)
+        this.add(layer, params, color)
+      } else if (entry.paramsKey !== keyOf(params)) {
+        entry.controller?.abort()
+        entry.params = params
+        entry.paramsKey = keyOf(params)
+        delete entry.loaded
+        // Never show data from the previous filters, even if the reload fails.
+        this.map.getSource<GeoJSONSource>(sourceId(layer))?.setData(EMPTY)
+        this.refresh(entry)
       }
     }
   }
@@ -52,7 +78,7 @@ export class FeatureLayerManager {
     this.active.clear()
   }
 
-  private add(layer: Layer, color: string): void {
+  private add(layer: Layer, params: QueryParams, color: string): void {
     const id = sourceId(layer)
     this.map.addSource(id, {
       type: 'geojson',
@@ -98,7 +124,7 @@ export class FeatureLayerManager {
         'circle-stroke-width': 1.5,
       },
     })
-    const entry: Active = { layer }
+    const entry: Active = { layer, params, paramsKey: keyOf(params) }
     this.active.set(layer.id, entry)
     this.refresh(entry)
   }
@@ -119,6 +145,9 @@ export class FeatureLayerManager {
   }
 
   private refresh(entry: Active): void {
+    // A camera move is under way (e.g. zooming to a chosen territory): its
+    // moveend will refresh for the final view.
+    if (this.map.isMoving()) return
     const { layer } = entry
     if (this.map.getZoom() < layer.minZoom) {
       entry.controller?.abort()
@@ -142,7 +171,7 @@ export class FeatureLayerManager {
     const bbox = padBBox(view, 0.5)
     this.onStatus(layer.id, { kind: 'loading' })
 
-    fetchInfrastructuresInView(layer.id, bbox, controller.signal)
+    fetchInfrastructuresInView(layer.id, bbox, entry.params, controller.signal)
       .then(({ features, complete }) => {
         if (controller.signal.aborted) return
         const source = this.map.getSource<GeoJSONSource>(sourceId(layer))

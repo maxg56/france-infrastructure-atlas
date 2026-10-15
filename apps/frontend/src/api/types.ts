@@ -62,3 +62,26 @@ export interface InfrastructurePage {
   /** Present on the first page only. */
   total?: number
 }
+
+/** [minLon, minLat, maxLon, maxLat] in EPSG:4326. */
+export type BBox = [number, number, number, number]
+
+export interface Territory {
+  code: string
+  nom: string
+  region?: string
+  bbox: BBox
+}
+
+export interface Territories {
+  regions: Territory[]
+  departements: Territory[]
+}
+
+export interface PlaceResult {
+  type: 'region' | 'departement' | 'commune'
+  code: string
+  label: string
+  context?: string
+  bbox: BBox
+}

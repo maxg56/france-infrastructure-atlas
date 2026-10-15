@@ -1,6 +1,0 @@
-[
-  {"nom": "Cruas", "code": "07076", "codeDepartement": "07", "codeRegion": "84", "centre": {"type": "Point", "coordinates": [4.7597, 44.6578]}},
-  {"nom": "Cattenom", "code": "57124", "codeDepartement": "57", "codeRegion": "44", "centre": {"type": "Point", "coordinates": [6.2425, 49.4069]}},
-  {"nom": "Saint-Malo", "code": "35288", "codeDepartement": "35", "codeRegion": "53", "centre": {"type": "Point", "coordinates": [-1.9890, 48.6400]}},
-  {"nom": "Paris 15e Arrondissement", "code": "75115", "codeDepartement": "75", "codeRegion": "11", "centre": {"type": "Point", "coordinates": [2.2928, 48.8400]}}
-]

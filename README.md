@@ -18,7 +18,7 @@ interne.
 Pour charger les données (le `worker` est dans l'image de l'API) :
 
 ```sh
-docker compose -f compose.dev.yaml exec api /app/worker communes
+docker compose -f compose.dev.yaml exec api /app/worker territoires
 docker compose -f compose.dev.yaml exec api /app/worker import odre-registre-production
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
 ```
@@ -54,6 +54,8 @@ Deux seams, et seulement deux :
 |----------------------|-------------------------------------------------|
 | `GET /api/health`    | État de l'API et de la base (`503` si la base est injoignable) |
 | `GET /api/v1/layers` | Catalogue des Familles et Couches               |
-| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
+| `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
+| `GET /api/v1/search?q=` | Recherche de lieux (régions, départements, communes) sans tenir compte de la casse ni des accents ; 10 résultats au plus |
+| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

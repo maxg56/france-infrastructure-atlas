@@ -5,11 +5,15 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/geo"
 )
+
+// territoryCode matches INSEE région and département codes.
+var territoryCode = regexp.MustCompile(`^([0-9]{2,3}|2[AB])$`)
 
 const (
 	defaultLimit = 500
@@ -47,6 +51,17 @@ func (d Deps) parseQuery(r *http.Request) (geo.Query, error) {
 			return q, err
 		}
 		q.BBox = &bbox
+	}
+	for _, f := range []struct {
+		param string
+		dst   *string
+	}{{"region", &q.Region}, {"departement", &q.Departement}} {
+		if v := p.Get(f.param); v != "" {
+			if !territoryCode.MatchString(v) {
+				return q, errors.New(f.param + " doit être un code INSEE (ex. 84, 07, 2A)")
+			}
+			*f.dst = v
+		}
 	}
 	if v := p.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)

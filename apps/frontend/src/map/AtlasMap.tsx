@@ -7,9 +7,9 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useEffect, useRef, useState } from 'react'
-import type { Family, Layer } from '../api/types'
+import type { BBox, Family } from '../api/types'
 import type { LayerStatus } from '../layers/status'
-import { FeatureLayerManager } from './featureLayers'
+import { FeatureLayerManager, type LayerRequest } from './featureLayers'
 
 declare global {
   interface Window {
@@ -29,14 +29,21 @@ const BASEMAP_STYLE_URL =
   import.meta.env.VITE_BASEMAP_STYLE_URL ||
   'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 
+/** An area to zoom to; a new object means a new request, even for the same bbox. */
+export interface MapFocus {
+  bbox: BBox
+}
+
 interface Props {
-  layers: Layer[]
+  layers: LayerRequest[]
   families: Family[]
+  focus: MapFocus | undefined
   onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
 }
 
-export function AtlasMap({ layers, families, onLayerStatus }: Props) {
+export function AtlasMap({ layers, families, focus, onLayerStatus }: Props) {
   const container = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<MapLibreMap>()
   const [manager, setManager] = useState<FeatureLayerManager>()
   // The manager is created once; keep it calling the latest callback.
   const onLayerStatusRef = useRef(onLayerStatus)
@@ -61,6 +68,7 @@ export function AtlasMap({ layers, families, onLayerStatus }: Props) {
     map.once('load', () => {
       layerManager = new FeatureLayerManager(map, (id, status) => onLayerStatusRef.current(id, status))
       setManager(layerManager)
+      setMap(map)
     })
     return () => {
       layerManager?.destroy()
@@ -68,6 +76,13 @@ export function AtlasMap({ layers, families, onLayerStatus }: Props) {
       delete window.__atlasMap
     }
   }, [])
+
+  // Focus first: when a territory choice changes both the filters and the
+  // view, the camera is already moving when the layers sync, so they load once,
+  // for the final view.
+  useEffect(() => {
+    if (map && focus) map.fitBounds(focus.bbox, { padding: 32, maxZoom: 14, duration: 600 })
+  }, [map, focus])
 
   useEffect(() => {
     manager?.sync(layers, families)

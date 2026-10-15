@@ -4,16 +4,24 @@ Chaque source est évaluée **avant** l'écriture de son adaptateur. Seule une
 évaluation positive permet de déclarer le Dataset `approved` dans son
 adaptateur ; le pipeline refuse de publier tout autre statut.
 
-## Référentiel des communes — geo.api.gouv.fr
+## Territoires — contours administratifs (Etalab, d'après IGN Admin Express)
 
 | Critère       | Évaluation |
 |---------------|------------|
 | Organisme     | Etalab / DINUM, d'après IGN Admin Express |
 | Licence       | Licence Ouverte v2.0 — réutilisation libre avec mention de la source |
-| Contenu       | Code INSEE, nom, département, région, centroïde des communes et arrondissements municipaux |
-| Fréquence     | Annuelle (millésime Admin Express) |
-| Usage         | Localiser les installations publiées à la commune ; rattachement région / département |
-| Chargement    | `worker communes` |
+| URL           | <https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/> |
+| Millésime     | 2026, contours simplifiés à 100 m |
+| Contenu       | Régions, départements, communes et arrondissements municipaux (Paris, Lyon, Marseille), avec contours |
+| Périmètre     | 13 régions métropolitaines, 96 départements, ~35 000 communes ; outre-mer exclu (MVP) |
+| Usage         | Rattachement des Infrastructures (jointure spatiale, ou commune pour les sources localisées à la commune), filtres territoriaux, recherche de lieux, emprise des territoires |
+| Chargement    | `worker territoires` |
+
+Le centre d'une commune est son centroïde, ou un point de sa surface si le
+centroïde tombe hors du contour. Un objet hors de tout département (côtier,
+en mer) est rattaché au département le plus proche à moins de 0,2° ; au-delà,
+il reste sans territoire. Limite : un point situé juste de l'autre côté d'une
+frontière terrestre serait lui aussi rattaché à un département français.
 
 ## Registre national des installations de production et de stockage d'électricité — ODRE
 
@@ -47,6 +55,7 @@ réseau. Conformément au PRD, les postes et raccordements ne sont pas diffusés
   installations d'une même commune partagent le même point.
 - Certaines installations sont publiées par la source sous le nom
   « Confidentiel » ; le nom est repris tel quel.
-- Une installation dont la commune est absent du référentiel (communes
+- Les installations d'outre-mer (~210) sont ignorées : hors périmètre du MVP.
+- Une installation dont la commune est absente du référentiel (communes
   fusionnées, codes historiques) est rejetée et comptée dans l'ImportJob
   (5 au premier import réel, octobre 2026).

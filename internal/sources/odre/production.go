@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/ingestion"
+	"github.com/maxg56/france-infrastructure-atlas/internal/territories"
 )
 
 // httpClient bounds a stalled export instead of leaving the ImportJob running forever.
@@ -83,6 +84,7 @@ type row struct {
 	Nom          string   `json:"nominstallation"`
 	CodeEIC      *string  `json:"codeeicresourceobject"`
 	Commune      string   `json:"codeinseecommune"`
+	Region       string   `json:"coderegion"`
 	CodeFiliere  string   `json:"codefiliere"`
 	Filiere      string   `json:"filiere"`
 	Technologie  *string  `json:"technologie"`
@@ -114,6 +116,12 @@ func (a ProductionAdapter) Parse(r io.Reader, sink ingestion.Sink) error {
 		}
 		if rw.NbInstall == nil || *rw.NbInstall != 1 || rw.PuissanceKW == nil || *rw.PuissanceKW < minPowerKW {
 			sink.Skip("hors périmètre (agrégat ou < 1 MW)")
+			continue
+		}
+		// Overseas codes: région 01–08, or communes 97xxx/98xxx when the région is missing.
+		if (rw.Region != "" && !territories.IsMetropolitanRegion(rw.Region)) ||
+			strings.HasPrefix(rw.Commune, "97") || strings.HasPrefix(rw.Commune, "98") {
+			sink.Skip("hors périmètre (outre-mer)")
 			continue
 		}
 		attrs := map[string]any{

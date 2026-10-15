@@ -28,9 +28,11 @@ function isStatusReply(r: Reply): r is { status: number; body: Json } {
  * Serves /api/** from the given routes (keyed by path, e.g. "/api/v1/layers")
  * and keeps the test offline: the basemap style and glyphs are stubbed, any other
  * external request is aborted, and unknown API routes fail with 404.
+ * Reference data every page loads (territories) has a default fixture.
  * Returns the list of API URLs requested, in order.
  */
-export async function mockApi(page: Page, routes: ApiRoutes): Promise<URL[]> {
+export async function mockApi(page: Page, overrides: ApiRoutes): Promise<URL[]> {
+  const routes: ApiRoutes = { '/api/v1/regions': fixture('regions.json'), ...overrides }
   const requested: URL[] = []
   await page.route(
     (url) => url.hostname !== 'localhost',

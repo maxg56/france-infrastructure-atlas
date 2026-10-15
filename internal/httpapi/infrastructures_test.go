@@ -55,15 +55,22 @@ func serveFile(t *testing.T, path string) string {
 	return srv.URL
 }
 
-func loadCommunes(t *testing.T, db *testkit.PostGIS) {
+// loadTerritories loads the territory fixtures (gzipped GeoJSON, as published by Etalab).
+func loadTerritories(t *testing.T, db *testkit.PostGIS) {
 	t.Helper()
-	f, err := os.Open("testdata/communes.json")
-	if err != nil {
-		t.Fatal(err)
+	open := func(name string) io.Reader {
+		f, err := os.Open("testdata/territoires/" + name + ".geojson.gz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { f.Close() })
+		return f
 	}
-	defer f.Close()
-	if err := territories.LoadCommunes(t.Context(), db.Pool, f); err != nil {
-		t.Fatalf("load communes: %v", err)
+	err := territories.Load(t.Context(), db.Pool, territories.Files{
+		Regions: open("regions"), Departements: open("departements"), Communes: open("communes"),
+	})
+	if err != nil {
+		t.Fatalf("load territories: %v", err)
 	}
 }
 
@@ -90,7 +97,7 @@ func ids(fc featureCollection) []string {
 
 func TestProductionImport(t *testing.T) {
 	db := testkit.StartPostGIS(t)
-	loadCommunes(t, db)
+	loadTerritories(t, db)
 	srv := newServer(t, db, "testdata/catalog-infrastructures.yaml")
 
 	result, err := importODRE(t, db, "testdata/odre/registre.json")
@@ -99,10 +106,10 @@ func TestProductionImport(t *testing.T) {
 	}
 
 	t.Run("the import job reports what was imported, skipped and rejected", func(t *testing.T) {
-		// 4 installations ≥ 1 MW; aggregated and < 1 MW rows skipped;
-		// unknown commune and duplicate rejected.
-		if result.Imported != 4 || result.Skipped != 2 || result.Rejected != 2 {
-			t.Fatalf("result = %+v, want imported 4, skipped 2, rejected 2", result)
+		// 4 installations ≥ 1 MW; aggregated, < 1 MW and overseas rows
+		// skipped; unknown commune and duplicate rejected.
+		if result.Imported != 4 || result.Skipped != 3 || result.Rejected != 2 {
+			t.Fatalf("result = %+v, want imported 4, skipped 3, rejected 2", result)
 		}
 		var status string
 		if err := db.Pool.QueryRow(t.Context(), "SELECT status FROM import_jobs WHERE id = $1", result.JobID).Scan(&status); err != nil {
@@ -271,6 +278,7 @@ func zone(id, geometry string, srid int) ingestion.Record {
 
 func TestPipelineGenericSteps(t *testing.T) {
 	db := testkit.StartPostGIS(t)
+	loadTerritories(t, db)
 	srv := newServer(t, db, "testdata/catalog-infrastructures.yaml")
 	query := url.Values{"layer": {"test-zones"}, "bbox": {franceBBox}}
 
@@ -294,12 +302,15 @@ func TestPipelineGenericSteps(t *testing.T) {
 			zone("bowtie", `{"type":"Polygon","coordinates":[[[2,46],[3,47],[3,46],[2,47],[2,46]]]}`, 4326),
 			zone("empty", `{"type":"Point","coordinates":[]}`, 4326),
 			zone("garbage", `{"type":"Banana"}`, 4326),
+			// Just off the Ille-et-Vilaine coast, and far out in the Atlantic.
+			zone("offshore", `{"type":"Point","coordinates":[-2.3,48.7]}`, 4326),
+			zone("atlantic", `{"type":"Point","coordinates":[-12,45]}`, 4326),
 		))
 		if err != nil {
 			t.Fatalf("import: %v", err)
 		}
-		if result.Imported != 2 || result.Repaired != 1 || result.Rejected != 2 {
-			t.Fatalf("result = %+v, want imported 2, repaired 1, rejected 2", result)
+		if result.Imported != 4 || result.Repaired != 1 || result.Rejected != 2 {
+			t.Fatalf("result = %+v, want imported 4, repaired 1, rejected 2", result)
 		}
 
 		fc, _ := listInfrastructures(t, srv, query)
@@ -319,6 +330,19 @@ func TestPipelineGenericSteps(t *testing.T) {
 		}
 		if p := byID["test-zones:bowtie"].Properties; p["kept"] != "oui" || p["dropped"] != nil {
 			t.Fatalf("properties = %v, want whitelist applied", p)
+		}
+
+		// Territorial attachment by spatial join, with a fallback to the
+		// nearest département for coastal and offshore objects.
+		for id, want := range map[string][2]any{
+			"test-zones:lambert":  {"11", "75"},
+			"test-zones:offshore": {"53", "35"},
+			"test-zones:atlantic": {nil, nil},
+		} {
+			p := byID[id].Properties
+			if p["region"] != want[0] || p["departement"] != want[1] {
+				t.Errorf("%s: region/departement = %v/%v, want %v/%v", id, p["region"], p["departement"], want[0], want[1])
+			}
 		}
 	})
 }

@@ -272,23 +272,38 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, re
 	}
 
 	// Resolve every location to a valid 4326 geometry, or leave it NULL to
-	// reject it. Region and département come from the commune for now; the
-	// spatial join against territory polygons will generalize this.
+	// reject it, and attach it to its région and département: from the
+	// commune when located by commune, otherwise by spatial join, falling back
+	// to the nearest département (coastal and offshore objects). Known limit:
+	// the fallback also catches points just across a land border; sources are
+	// French, so this only concerns cross-border objects.
 	if _, err := tx.Exec(ctx, `
 		CREATE TEMP TABLE resolved ON COMMIT DROP AS
 		WITH parsed AS (
 			SELECT s.*, atlas_try_geometry(s.geometry, s.srid) AS raw_geom
 			FROM staging s
+		), located AS (
+			SELECT p.source_id, p.name, p.layer, p.subcategory, p.attributes, c.region, c.departement,
+				p.raw_geom IS NOT NULL AND NOT ST_IsValid(p.raw_geom) AS repaired,
+				CASE
+					WHEN p.geometry IS NOT NULL THEN
+						ST_Transform(ST_CollectionExtract(ST_MakeValid(p.raw_geom)), 4326)
+					ELSE c.centre
+				END AS geom
+			FROM parsed p
+			LEFT JOIN communes c ON p.geometry IS NULL AND c.code = p.commune
 		)
-		SELECT p.source_id, p.name, p.layer, p.subcategory, p.attributes, c.region, c.departement,
-			p.raw_geom IS NOT NULL AND NOT ST_IsValid(p.raw_geom) AS repaired,
-			CASE
-				WHEN p.geometry IS NOT NULL THEN
-					ST_Transform(ST_CollectionExtract(ST_MakeValid(p.raw_geom)), 4326)
-				ELSE c.centre
-			END AS geom
-		FROM parsed p
-		LEFT JOIN communes c ON p.geometry IS NULL AND c.code = p.commune`); err != nil {
+		SELECT l.source_id, l.name, l.layer, l.subcategory, l.attributes, l.repaired, l.geom,
+			COALESCE(l.region, d.region) AS region,
+			COALESCE(l.departement, d.code) AS departement
+		FROM located l
+		LEFT JOIN LATERAL (
+			SELECT dep.code, dep.region FROM departements dep
+			WHERE l.departement IS NULL AND l.geom IS NOT NULL AND NOT ST_IsEmpty(l.geom)
+			  AND ST_DWithin(dep.geom, ST_PointOnSurface(l.geom), 0.2)
+			ORDER BY ST_Distance(dep.geom, ST_PointOnSurface(l.geom))
+			LIMIT 1
+		) d ON true`); err != nil {
 		return fmt.Errorf("resolve geometries: %w", err)
 	}
 

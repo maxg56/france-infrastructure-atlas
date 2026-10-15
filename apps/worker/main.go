@@ -1,6 +1,6 @@
 // Command worker runs the data imports.
 //
-//	worker communes          load the communes reference (needed to locate installations)
+//	worker territoires       load régions, départements and communes (needed to locate installations)
 //	worker import <dataset>  run the import pipeline for one source
 //	worker sources           list the registered sources
 package main
@@ -25,7 +25,7 @@ import (
 )
 
 const usage = `usage:
-  worker communes          charge le référentiel des communes
+  worker territoires       charge régions, départements et communes
   worker import <dataset>  importe une source
   worker sources           liste les sources disponibles`
 
@@ -63,8 +63,8 @@ func run(args []string) error {
 	}
 
 	switch {
-	case args[0] == "communes" && len(args) == 1:
-		return loadCommunes(ctx, pool)
+	case args[0] == "territoires" && len(args) == 1:
+		return loadTerritories(ctx, pool)
 	case args[0] == "import" && len(args) == 2:
 		adapter, ok := sources.All()[args[1]]
 		if !ok {
@@ -77,23 +77,28 @@ func run(args []string) error {
 	}
 }
 
-func loadCommunes(ctx context.Context, pool *pgxpool.Pool) error {
-	f, err := os.CreateTemp("", "atlas-communes-*.json")
-	if err != nil {
+func loadTerritories(ctx context.Context, pool *pgxpool.Pool) error {
+	files := map[string]*os.File{}
+	for _, name := range []string{"regions", "departements", "communes"} {
+		f, err := os.CreateTemp("", "atlas-"+name+"-*.geojson.gz")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(f.Name())
+		defer f.Close()
+		if err := territories.Fetch(ctx, territories.FileURL(name), f); err != nil {
+			return err
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		files[name] = f
+	}
+	if err := territories.Load(ctx, pool, territories.Files{
+		Regions: files["regions"], Departements: files["departements"], Communes: files["communes"],
+	}); err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-
-	if err := territories.FetchCommunes(ctx, territories.CommunesURL, f); err != nil {
-		return err
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	if err := territories.LoadCommunes(ctx, pool, f); err != nil {
-		return err
-	}
-	slog.Info("communes loaded")
+	slog.Info("territories loaded", "edition", territories.Edition)
 	return nil
 }

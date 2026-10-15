@@ -2,7 +2,10 @@ import type { Catalog, Layer } from '../api/types'
 import { groupLayersByFamily } from './group'
 import { Legend } from './Legend'
 import type { LayerStatus, LayerStatuses } from './status'
+import { TerritoryFilter, type TerritorySelection } from './TerritoryFilter'
 import type { CatalogState } from './useCatalog'
+import type { TerritoriesState } from './useTerritories'
+import type { Territory } from '../api/types'
 
 interface Props {
   state: CatalogState
@@ -11,12 +14,19 @@ interface Props {
   onToggle: (layerId: string, active: boolean) => void
 }
 
-export function LayerPanel({ state, active, statuses, onToggle }: Props) {
+interface PanelProps extends Props {
+  territories: TerritoriesState
+  territory: TerritorySelection
+  onTerritory: (value: TerritorySelection, focus: Territory | undefined) => void
+}
+
+export function LayerPanel({ state, active, statuses, onToggle, territories, territory, onTerritory }: PanelProps) {
   return (
     <aside
       aria-label="Couches"
       className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r border-slate-800 bg-slate-900 p-4"
     >
+      <TerritoryFilter state={territories} value={territory} onChange={onTerritory} />
       <h2 className="text-sm font-semibold tracking-wide text-slate-400 uppercase">Couches</h2>
       <LayerPanelBody state={state} active={active} statuses={statuses} onToggle={onToggle} />
       {state.status === 'ready' && <Legend catalog={state.catalog} active={active} />}

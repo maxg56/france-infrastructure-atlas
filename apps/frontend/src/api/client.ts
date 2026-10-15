@@ -1,5 +1,5 @@
 // The data client: the only module that knows the API contract.
-import type { ApiErrorBody, Catalog, InfrastructurePage } from './types'
+import type { ApiErrorBody, Catalog, InfrastructurePage, PlaceResult, Territories } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -31,9 +31,25 @@ export function fetchCatalog(signal?: AbortSignal): Promise<Catalog> {
   return getJSON<Catalog>('/api/v1/layers', signal)
 }
 
+export function fetchTerritories(signal?: AbortSignal): Promise<Territories> {
+  return getJSON<Territories>('/api/v1/regions', signal)
+}
+
+export async function searchPlaces(q: string, signal?: AbortSignal): Promise<PlaceResult[]> {
+  const body = await getJSON<{ results: PlaceResult[] }>(
+    `/api/v1/search?${new URLSearchParams({ q })}`,
+    signal,
+  )
+  return body.results
+}
+
+/** Extra query parameters: territory and attribute filters. */
+export type QueryParams = Readonly<Record<string, string>>
+
 export interface InfrastructureQuery {
   layer: string
   bbox: readonly [number, number, number, number]
+  params?: QueryParams
   limit?: number
   cursor?: string
 }
@@ -42,7 +58,7 @@ export function fetchInfrastructures(
   q: InfrastructureQuery,
   signal?: AbortSignal,
 ): Promise<InfrastructurePage> {
-  const params = new URLSearchParams({ layer: q.layer, bbox: q.bbox.join(',') })
+  const params = new URLSearchParams({ ...q.params, layer: q.layer, bbox: q.bbox.join(',') })
   if (q.limit !== undefined) params.set('limit', String(q.limit))
   if (q.cursor !== undefined) params.set('cursor', q.cursor)
   return getJSON<InfrastructurePage>(`/api/v1/infrastructures?${params}`, signal)
@@ -55,6 +71,7 @@ export function fetchInfrastructures(
 export async function fetchInfrastructuresInView(
   layer: string,
   bbox: readonly [number, number, number, number],
+  params: QueryParams,
   signal: AbortSignal,
   { pageSize = 2000, maxPages = 5 } = {},
 ): Promise<{ features: InfrastructurePage['features']; complete: boolean }> {
@@ -62,7 +79,7 @@ export async function fetchInfrastructuresInView(
   let cursor: string | undefined
   for (let page = 0; page < maxPages; page++) {
     const res = await fetchInfrastructures(
-      { layer, bbox, limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
+      { layer, bbox, params, limit: pageSize, ...(cursor === undefined ? {} : { cursor }) },
       signal,
     )
     features.push(...res.features)
