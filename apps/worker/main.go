@@ -1,8 +1,9 @@
 // Command worker runs the data imports.
 //
-//	worker territoires       load régions, départements and communes (needed to locate installations)
-//	worker import <dataset>  run the import pipeline for one source
-//	worker sources           list the registered sources
+//	worker schedule                  import each source when due, until stopped
+//	worker territoires               load régions, départements and communes
+//	worker import [--force] <dataset> run the import pipeline for one source
+//	worker sources                   list the registered sources
 package main
 
 import (
@@ -15,6 +16,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -25,9 +27,13 @@ import (
 )
 
 const usage = `usage:
-  worker territoires       charge régions, départements et communes
-  worker import <dataset>  importe une source
-  worker sources           liste les sources disponibles`
+  worker schedule                    importe chaque source à échéance, en continu
+  worker territoires                 charge régions, départements et communes
+  worker import [--force] <dataset>  importe une source (--force : publie malgré une baisse de volume)
+  worker sources                     liste les sources disponibles`
+
+// tick is how often the scheduler looks for due sources.
+const tick = 10 * time.Minute
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
@@ -65,15 +71,57 @@ func run(args []string) error {
 	switch {
 	case args[0] == "territoires" && len(args) == 1:
 		return loadTerritories(ctx, pool)
-	case args[0] == "import" && len(args) == 2:
-		adapter, ok := sources.All()[args[1]]
+	case args[0] == "schedule" && len(args) == 1:
+		return schedule(ctx, pool)
+	case args[0] == "import" && (len(args) == 2 || len(args) == 3 && args[1] == "--force"):
+		id := args[len(args)-1]
+		source, ok := sources.ByID(id)
 		if !ok {
-			return fmt.Errorf("source inconnue %q (disponibles : %s)", args[1], strings.Join(sources.IDs(), ", "))
+			return fmt.Errorf("source inconnue %q (disponibles : %s)", id, strings.Join(sources.IDs(), ", "))
 		}
-		_, err := ingestion.Run(ctx, pool, adapter)
+		opts := source.Options
+		if len(args) == 3 {
+			opts = append(opts, ingestion.Force())
+		}
+		_, err := ingestion.Run(ctx, pool, source.Adapter, opts...)
 		return err
 	default:
 		return errors.New(usage)
+	}
+}
+
+// schedule loads the territories if needed (sources are located with them),
+// then imports due sources every tick until the context ends.
+func schedule(ctx context.Context, pool *pgxpool.Pool) error {
+	slog.Info("scheduler started", "tick", tick, "sources", sources.IDs())
+	// A failed territory load is retried with a growing delay, not every tick.
+	var nextTerritories time.Time
+	territoryDelay := tick
+	for {
+		var communes int
+		ready := false
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM communes`).Scan(&communes); err != nil {
+			slog.Error("scheduler: cannot read territories", "error", err)
+		} else if communes > 0 {
+			ready = true
+		} else if time.Now().Before(nextTerritories) {
+			slog.Info("scheduler: territories missing, next attempt later", "at", nextTerritories)
+		} else if err := loadTerritories(ctx, pool); err != nil {
+			nextTerritories = time.Now().Add(territoryDelay)
+			territoryDelay = min(territoryDelay*2, 24*time.Hour)
+			slog.Error("scheduler: territories not loaded, imports postponed", "error", err, "retry_at", nextTerritories)
+		} else {
+			ready = true
+		}
+		if ready {
+			ingestion.RunDue(ctx, pool, sources.All(), time.Now())
+		}
+		select {
+		case <-ctx.Done():
+			slog.Info("scheduler stopped")
+			return nil
+		case <-time.After(tick):
+		}
 	}
 }
 

@@ -80,18 +80,92 @@ type Result struct {
 	Skipped  int
 }
 
+// PublicError is an import failure whose message can be shown to users (in
+// /datasets). Other errors are logged in full and shown as a generic message.
+type PublicError struct {
+	Message string
+	Err     error
+}
+
+func (e *PublicError) Error() string {
+	if e.Err == nil {
+		return e.Message
+	}
+	return e.Message + " : " + e.Err.Error()
+}
+
+func (e *PublicError) Unwrap() error { return e.Err }
+
+func public(message string, err error) error { return &PublicError{Message: message, Err: err} }
+
+// publicMessage is what users may see of an import failure.
+func publicMessage(err error, jobID int64) string {
+	var pe *PublicError
+	if errors.As(err, &pe) {
+		return pe.Message
+	}
+	return fmt.Sprintf("erreur technique lors de l'import (détails dans les journaux du worker, job %d)", jobID)
+}
+
+// ErrAlreadyRunning is returned when another import of the same source holds its lock.
+var ErrAlreadyRunning = errors.New("un import de cette source est déjà en cours")
+
+// DefaultMaxDrop is the largest share of objects a new version may lose
+// compared with the published one before publication is refused.
+const DefaultMaxDrop = 0.5
+
+type options struct {
+	maxDrop   float64
+	minCount  int
+	force     bool
+	startedAt time.Time
+}
+
+// Option tunes a Run.
+type Option func(*options)
+
+// Force publishes even if the post-load validations fail (an expected drop).
+func Force() Option { return func(o *options) { o.force = true } }
+
+// MaxDrop sets the largest acceptable drop in object count (0.5 = 50 %).
+func MaxDrop(share float64) Option { return func(o *options) { o.maxDrop = share } }
+
+// MinCount refuses to publish a version with fewer objects.
+func MinCount(n int) Option { return func(o *options) { o.minCount = n } }
+
+// StartedAt records the job as started at t (the scheduler's clock).
+func StartedAt(t time.Time) Option { return func(o *options) { o.startedAt = t } }
+
 // Run executes the whole pipeline for one source. On any error the job is
-// marked failed and the previously published version stays in place.
-func Run(ctx context.Context, pool *pgxpool.Pool, a Adapter) (Result, error) {
+// marked failed and the previously published version stays in place. Imports
+// of one source never overlap: a concurrent Run returns ErrAlreadyRunning.
+func Run(ctx context.Context, pool *pgxpool.Pool, a Adapter, opts ...Option) (Result, error) {
+	o := options{maxDrop: DefaultMaxDrop, minCount: 1, startedAt: time.Now()}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	meta := a.Dataset()
 	log := slog.With("dataset", meta.ID)
+
+	unlock, err := lockSource(ctx, pool, meta.ID)
+	if err != nil {
+		return Result{}, err
+	}
+	defer unlock()
 
 	if err := upsertDataset(ctx, pool, meta); err != nil {
 		return Result{}, err
 	}
+	// Holding the lock, any job still "running" for this source was left by a crash.
+	if _, err := pool.Exec(ctx, `
+		UPDATE import_jobs SET status = 'failed', finished_at = now(),
+			errors = '["import interrompu (arrêt du worker)"]'
+		WHERE dataset_id = $1 AND status = 'running'`, meta.ID); err != nil {
+		return Result{}, fmt.Errorf("close abandoned jobs: %w", err)
+	}
 	var res Result
 	if err := pool.QueryRow(ctx,
-		`INSERT INTO import_jobs (dataset_id, status) VALUES ($1, 'running') RETURNING id`, meta.ID,
+		`INSERT INTO import_jobs (dataset_id, status, started_at) VALUES ($1, 'running', $2) RETURNING id`, meta.ID, o.startedAt,
 	).Scan(&res.JobID); err != nil {
 		return Result{}, fmt.Errorf("create import job: %w", err)
 	}
@@ -99,8 +173,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, a Adapter) (Result, error) {
 	log.Info("import started")
 	start := time.Now()
 
-	runErr := run(ctx, pool, a, meta, &res)
-	if err := finishJob(ctx, pool, res, runErr); err != nil {
+	runErr := run(ctx, pool, a, meta, o, &res)
+	// Both ends of the job on the same clock (the caller's, for the scheduler).
+	finished := o.startedAt.Add(time.Since(start))
+	if err := finishJob(ctx, pool, res, finished, runErr); err != nil {
 		return res, errors.Join(runErr, err)
 	}
 	if runErr != nil {
@@ -112,9 +188,49 @@ func Run(ctx context.Context, pool *pgxpool.Pool, a Adapter) (Result, error) {
 	return res, nil
 }
 
-func run(ctx context.Context, pool *pgxpool.Pool, a Adapter, meta Dataset, res *Result) error {
+// lockSource takes the source's advisory lock on a dedicated connection, for
+// the whole import. The lock goes with the session if the worker dies.
+// The lock uses its own connection, outside the pool, so it never competes
+// with the import's own queries for pool slots.
+func lockSource(ctx context.Context, pool *pgxpool.Pool, dataset string) (unlock func(), err error) {
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
+	if err != nil {
+		return nil, fmt.Errorf("lock import: %w", err)
+	}
+	var locked bool
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('atlas-import:' || $1))`, dataset).Scan(&locked); err != nil {
+		_ = conn.Close(context.Background())
+		return nil, fmt.Errorf("lock import: %w", err)
+	}
+	if !locked {
+		_ = conn.Close(context.Background())
+		return nil, fmt.Errorf("%s : %w", dataset, ErrAlreadyRunning)
+	}
+	return func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		// Closing the session releases the lock too, even if this fails.
+		_, _ = conn.Exec(ctx, `SELECT pg_advisory_unlock(hashtext('atlas-import:' || $1))`, dataset)
+		_ = conn.Close(ctx)
+	}, nil
+}
+
+// importRunning reports whether an import of the dataset holds its lock now.
+func importRunning(ctx context.Context, pool *pgxpool.Pool, dataset string) (bool, error) {
+	unlock, err := lockSource(ctx, pool, dataset)
+	if errors.Is(err, ErrAlreadyRunning) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	unlock()
+	return false, nil
+}
+
+func run(ctx context.Context, pool *pgxpool.Pool, a Adapter, meta Dataset, o options, res *Result) error {
 	if meta.ValidationStatus != Approved {
-		return fmt.Errorf("licence du dataset %s non validée (statut %q) : publication refusée", meta.ID, meta.ValidationStatus)
+		return public(fmt.Sprintf("licence non validée (statut %q) : publication refusée", meta.ValidationStatus), nil)
 	}
 
 	raw, err := os.CreateTemp("", "atlas-import-"+meta.ID+"-*")
@@ -125,7 +241,7 @@ func run(ctx context.Context, pool *pgxpool.Pool, a Adapter, meta Dataset, res *
 	defer raw.Close()
 
 	if err := a.Fetch(ctx, raw); err != nil {
-		return fmt.Errorf("fetch: %w", err)
+		return public("téléchargement de la source impossible", err)
 	}
 	if _, err := raw.Seek(0, io.SeekStart); err != nil {
 		return err
@@ -133,11 +249,11 @@ func run(ctx context.Context, pool *pgxpool.Pool, a Adapter, meta Dataset, res *
 
 	staged := newStage(meta.Attributes)
 	if err := a.Parse(raw, staged); err != nil {
-		return fmt.Errorf("parse: %w", err)
+		return public("fichier source illisible ou incomplet", err)
 	}
 	res.Skipped = staged.skipped
 	res.Rejected = staged.rejected
-	return publish(ctx, pool, meta, staged, res)
+	return publish(ctx, pool, meta, staged, o, res)
 }
 
 // upsertDataset records the adapter's metadata, licence status included, even
@@ -158,19 +274,19 @@ func upsertDataset(ctx context.Context, pool *pgxpool.Pool, d Dataset) error {
 	return nil
 }
 
-func finishJob(ctx context.Context, pool *pgxpool.Pool, res Result, runErr error) error {
+func finishJob(ctx context.Context, pool *pgxpool.Pool, res Result, finished time.Time, runErr error) error {
 	status, errs := "succeeded", []string{}
 	if runErr != nil {
-		status, errs = "failed", []string{runErr.Error()}
+		status, errs = "failed", []string{publicMessage(runErr, res.JobID)}
 	}
 	// The run context may be the reason for the failure: always record the outcome.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	_, err := pool.Exec(ctx, `
-		UPDATE import_jobs SET status = $2, finished_at = now(), imported = $3, rejected = $4,
+		UPDATE import_jobs SET status = $2, finished_at = $8, imported = $3, rejected = $4,
 			repaired = $5, skipped = $6, errors = $7
 		WHERE id = $1`,
-		res.JobID, status, res.Imported, res.Rejected, res.Repaired, res.Skipped, errs)
+		res.JobID, status, res.Imported, res.Rejected, res.Repaired, res.Skipped, errs, finished)
 	if err != nil {
 		return fmt.Errorf("finish import job: %w", err)
 	}
@@ -244,7 +360,7 @@ func (s *stage) Emit(r Record) error {
 
 // publish writes the staged records as a new dataset version and switches the
 // published version to it, all in one transaction.
-func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, res *Result) error {
+func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, o options, res *Result) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -307,6 +423,19 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, re
 		return fmt.Errorf("resolve geometries: %w", err)
 	}
 
+	var valid int
+	if err := tx.QueryRow(ctx,
+		`SELECT count(*) FROM resolved WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)`).Scan(&valid); err != nil {
+		return err
+	}
+	if valid == 0 {
+		return public("aucune infrastructure valide : publication annulée", nil)
+	}
+	// Checked before writing any row: a doomed version costs no writes.
+	if err := validateVolume(ctx, tx, meta.ID, valid, o); err != nil {
+		return err
+	}
+
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO infrastructures
 			(version_id, id, dataset_id, source_id, name, layer, subcategory, region, departement, attributes, geom)
@@ -326,10 +455,6 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, re
 		return err
 	}
 
-	if res.Imported == 0 {
-		return errors.New("aucune infrastructure valide : publication annulée")
-	}
-
 	if _, err := tx.Exec(ctx,
 		`UPDATE datasets SET published_version_id = $2, updated_at = now() WHERE id = $1`,
 		meta.ID, versionID); err != nil {
@@ -341,4 +466,29 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, re
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// validateVolume refuses a version below the minimum count, or one that lost
+// more than maxDrop of the published version's objects (a truncated or
+// broken source), unless the import is forced.
+func validateVolume(ctx context.Context, tx pgx.Tx, dataset string, imported int, o options) error {
+	if o.force {
+		return nil
+	}
+	if imported < o.minCount {
+		return public(fmt.Sprintf("%d objets, sous le minimum de %d : publication refusée (forcer l'import si c'est attendu)", imported, o.minCount), nil)
+	}
+	var previous int
+	err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM infrastructures i
+		JOIN datasets d ON d.id = i.dataset_id AND i.version_id = d.published_version_id
+		WHERE d.id = $1`, dataset).Scan(&previous)
+	if err != nil {
+		return err
+	}
+	if previous > 0 && float64(imported) < float64(previous)*(1-o.maxDrop) {
+		return public(fmt.Sprintf("baisse de volume de %.0f %% (%d → %d objets, seuil %.0f %%) : publication refusée (forcer l'import si c'est attendu)",
+			100*(1-float64(imported)/float64(previous)), previous, imported, 100*o.maxDrop), nil)
+	}
+	return nil
 }

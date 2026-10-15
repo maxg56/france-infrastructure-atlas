@@ -128,7 +128,14 @@ function LayerItem({
       </label>
       {datasets.map((d) => (
         <p key={d.id} className="mt-0.5 pl-6 text-[11px] leading-snug text-slate-500">
-          Source : {d.publisher} · {d.license} · mis à jour le {formatShortDate(d.updatedAt)}
+          Source : {d.publisher} · {d.license}
+          {d.updatedAt ? ` · mis à jour le ${formatShortDate(d.updatedAt)}` : ' · pas encore publiée'}
+          {d.lastImport?.status === 'failed' && (
+            <span className="block text-amber-400" title={d.lastImport.errors.join('\n')}>
+              Dernière mise à jour en échec le {formatShortDate(d.lastImport.startedAt)}
+              {d.updatedAt ? ' : données précédentes conservées.' : '.'}
+            </span>
+          )}
         </p>
       ))}
       {active && status && <StatusLine status={status} />}

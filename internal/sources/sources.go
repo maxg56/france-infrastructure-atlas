@@ -1,8 +1,11 @@
-// Package sources is the registry of import adapters known to the worker.
+// Package sources is the registry of import adapters known to the worker,
+// with their refresh period and their safety minimum.
 package sources
 
 import (
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/ingestion"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/odre"
@@ -10,26 +13,45 @@ import (
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/sncf"
 )
 
-// All returns every registered adapter, keyed by dataset id.
-func All() map[string]ingestion.Adapter {
-	adapters := []ingestion.Adapter{
-		odre.NewProductionAdapter(odre.PortalURL),
-		sncf.NewLinesAdapter(sncf.PortalURL),
-		sncf.NewStationsAdapter(sncf.PortalURL),
-		rrn.NewAdapter(rrn.DataGouvURL),
+const (
+	day   = 24 * time.Hour
+	week  = 7 * day
+	month = 30 * day
+)
+
+// All returns the registered sources, in import order. Periods follow each
+// source's publication rhythm; minimum counts reject an obviously truncated
+// download (well below what the source has always published).
+func All() []ingestion.Scheduled { return registry() }
+
+var registry = sync.OnceValue(func() []ingestion.Scheduled {
+	return []ingestion.Scheduled{
+		// Monthly registry: checked weekly.
+		{Adapter: odre.NewProductionAdapter(odre.PortalURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(5000)}},
+		// Rarely updated (last in 2022).
+		{Adapter: sncf.NewLinesAdapter(sncf.PortalURL), Every: month, Options: []ingestion.Option{ingestion.MinCount(1000)}},
+		// Updated daily, changes slowly.
+		{Adapter: sncf.NewStationsAdapter(sncf.PortalURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(2000)}},
+		// Yearly reference.
+		{Adapter: rrn.NewAdapter(rrn.DataGouvURL), Every: month, Options: []ingestion.Option{ingestion.MinCount(400)}},
 	}
-	m := make(map[string]ingestion.Adapter, len(adapters))
-	for _, a := range adapters {
-		m[a.Dataset().ID] = a
+})
+
+// ByID returns the registered source of a dataset.
+func ByID(id string) (ingestion.Scheduled, bool) {
+	for _, s := range All() {
+		if s.Adapter.Dataset().ID == id {
+			return s, true
+		}
 	}
-	return m
+	return ingestion.Scheduled{}, false
 }
 
 // IDs lists the registered dataset ids, sorted.
 func IDs() []string {
-	ids := make([]string, 0)
-	for id := range All() {
-		ids = append(ids, id)
+	var ids []string
+	for _, s := range All() {
+		ids = append(ids, s.Adapter.Dataset().ID)
 	}
 	slices.Sort(ids)
 	return ids

@@ -24,6 +24,29 @@ type DatasetInfo struct {
 	Count      int       `json:"count,omitempty"`
 }
 
+// DatasetStatus is a Dataset whose licence is approved, with its published
+// version (if any) and its last import, successful or not.
+type DatasetStatus struct {
+	DatasetInfo
+	UpdatedAt  *time.Time  `json:"updatedAt"`
+	Published  bool        `json:"published"`
+	LastImport *ImportInfo `json:"lastImport"`
+}
+
+// ImportInfo summarizes an ImportJob.
+type ImportInfo struct {
+	ID         int64      `json:"id"`
+	Status     string     `json:"status"`
+	StartedAt  time.Time  `json:"startedAt"`
+	FinishedAt *time.Time `json:"finishedAt"`
+	DurationMs *int64     `json:"durationMs"`
+	Imported   int        `json:"imported"`
+	Rejected   int        `json:"rejected"`
+	Repaired   int        `json:"repaired"`
+	Skipped    int        `json:"skipped"`
+	Errors     []string   `json:"errors"`
+}
+
 // Rank situates an Infrastructure among those of its layer in its région.
 type Rank struct {
 	Attribute string `json:"attribute"`
@@ -91,25 +114,48 @@ func (s Store) Get(ctx context.Context, id string, rankBy func(layer string) str
 	return d, nil
 }
 
-// Datasets lists the published, approved Datasets with their object count.
-func (s Store) Datasets(ctx context.Context) ([]DatasetInfo, error) {
+// Datasets lists the Datasets whose licence is approved: the published
+// version (date and object count) and the last import, whatever its outcome.
+func (s Store) Datasets(ctx context.Context) ([]DatasetStatus, error) {
 	rows, err := s.Pool.Query(ctx, `
-		SELECT d.id, d.name, d.publisher, d.license, d.license_url, d.source_url, v.imported_at, j.imported
+		SELECT d.id, d.name, d.publisher, d.license, d.license_url, d.source_url,
+			v.imported_at, coalesce(pj.imported, 0),
+			j.id, j.status, j.started_at, j.finished_at, coalesce(j.imported, 0), coalesce(j.rejected, 0),
+			coalesce(j.repaired, 0), coalesce(j.skipped, 0), coalesce(j.errors, '[]')
 		FROM datasets d
-		JOIN dataset_versions v ON v.id = d.published_version_id
-		JOIN import_jobs j ON j.id = v.import_job_id
+		LEFT JOIN dataset_versions v ON v.id = d.published_version_id
+		LEFT JOIN import_jobs pj ON pj.id = v.import_job_id
+		LEFT JOIN LATERAL (
+			SELECT * FROM import_jobs WHERE dataset_id = d.id ORDER BY started_at DESC, id DESC LIMIT 1
+		) j ON true
 		WHERE d.validation_status = 'approved'
 		ORDER BY d.id`)
 	if err != nil {
 		return nil, fmt.Errorf("list datasets: %w", err)
 	}
 	defer rows.Close()
-	out := []DatasetInfo{}
+	out := []DatasetStatus{}
 	for rows.Next() {
-		var ds DatasetInfo
+		var (
+			ds     DatasetStatus
+			jobID  *int64
+			status *string
+			start  *time.Time
+			job    ImportInfo
+		)
 		if err := rows.Scan(&ds.ID, &ds.Name, &ds.Publisher, &ds.License, &ds.LicenseURL, &ds.SourceURL,
-			&ds.UpdatedAt, &ds.Count); err != nil {
+			&ds.UpdatedAt, &ds.Count,
+			&jobID, &status, &start, &job.FinishedAt, &job.Imported, &job.Rejected, &job.Repaired, &job.Skipped, &job.Errors); err != nil {
 			return nil, err
+		}
+		ds.Published = ds.UpdatedAt != nil
+		if jobID != nil {
+			job.ID, job.Status, job.StartedAt = *jobID, *status, *start
+			if job.FinishedAt != nil {
+				d := job.FinishedAt.Sub(job.StartedAt).Milliseconds()
+				job.DurationMs = &d
+			}
+			ds.LastImport = &job
 		}
 		out = append(out, ds)
 	}

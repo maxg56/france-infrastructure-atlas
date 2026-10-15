@@ -25,6 +25,16 @@ services:
       db: { condition: service_healthy }
     networks: [internal]
 
+  # Imports each source when due (territories first on an empty database).
+  worker:
+    build: { context: ., target: api }
+    entrypoint: ["/app/worker", "schedule"]
+    environment:
+      ATLAS_DATABASE_URL: postgres://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD:-atlas}@db:5432/${POSTGRES_DB:-atlas}?sslmode=disable
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
   frontend:
     build:
       context: .

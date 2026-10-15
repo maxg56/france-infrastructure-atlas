@@ -8,7 +8,22 @@
    "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
    "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/registre/",
    "updatedAt": "2026-10-15T09:30:00Z",
-   "count": 8341
+   "count": 8341,
+   "published": true,
+   "lastImport": {
+    "id": 7,
+    "status": "failed",
+    "startedAt": "2026-10-14T08:00:00Z",
+    "finishedAt": "2026-10-14T08:00:03Z",
+    "durationMs": 3000,
+    "imported": 0,
+    "rejected": 0,
+    "repaired": 0,
+    "skipped": 0,
+    "errors": [
+     "baisse de volume de 75 %"
+    ]
+   }
   }
  ]
 }

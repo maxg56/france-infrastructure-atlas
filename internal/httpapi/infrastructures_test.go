@@ -207,7 +207,9 @@ func TestProductionImport(t *testing.T) {
 	})
 
 	t.Run("re-importing replaces the published version", func(t *testing.T) {
-		if _, err := importODRE(t, db, "testdata/odre/registre-v2.json"); err != nil {
+		// A forced import: the new version is much smaller than the previous one.
+		if _, err := ingestion.Run(t.Context(), db.Pool,
+			odre.NewProductionAdapter(serveFile(t, "testdata/odre/registre-v2.json")), ingestion.Force()); err != nil {
 			t.Fatalf("import v2: %v", err)
 		}
 		fc, _ := listInfrastructures(t, srv, url.Values{"layer": {"production-installations"}, "bbox": {franceBBox}})

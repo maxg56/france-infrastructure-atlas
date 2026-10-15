@@ -193,7 +193,7 @@ function SheetContent({
             {detail.dataset.license}
           </a>
         </p>
-        <p className="mt-1">Mis à jour le {formatLongDate(detail.dataset.updatedAt)}</p>
+        {detail.dataset.updatedAt && <p className="mt-1">Mis à jour le {formatLongDate(detail.dataset.updatedAt)}</p>}
         <a
           className="mt-2 inline-block text-sky-400 hover:underline"
           href={detail.dataset.sourceUrl}

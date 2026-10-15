@@ -15,7 +15,14 @@ L'application est servie sur <http://localhost:8000>. Le frontend est le seul
 service exposé ; il relaie `/api` vers l'API Go, et PostGIS reste sur le réseau
 interne.
 
-Pour charger les données (le `worker` est dans l'image de l'API) :
+Le service `worker` de la stack importe chaque source à échéance (`worker
+schedule`) : territoires d'abord sur une base vide, puis chaque source selon
+sa fréquence (hebdomadaire ou mensuelle, voir `internal/sources`). Un échec
+conserve la version publiée et l'import est retenté au plus tard 6 h après.
+Une nouvelle version qui perd plus de 50 % des objets, ou passe sous le
+minimum de la source, n'est pas publiée.
+
+Pour lancer un import à la main (le `worker` est dans l'image de l'API) :
 
 ```sh
 docker compose -f compose.dev.yaml exec api /app/worker territoires
@@ -24,6 +31,7 @@ docker compose -f compose.dev.yaml exec api /app/worker import sncf-lignes
 docker compose -f compose.dev.yaml exec api /app/worker import sncf-gares
 docker compose -f compose.dev.yaml exec api /app/worker import rrn-routes
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
+docker compose -f compose.dev.yaml exec api /app/worker import --force <source>  # publie malgré une baisse de volume attendue
 ```
 
 Les sources, leurs licences et leurs limites sont décrites dans
@@ -58,7 +66,7 @@ Deux seams, et seulement deux :
 | `GET /api/health`    | État de l'API et de la base (`503` si la base est injoignable) |
 | `GET /api/v1/layers` | Catalogue des Familles et Couches               |
 | `GET /api/v1/infrastructures/{id}` | Fiche d'une Infrastructure : attributs publics, Dataset (organisme, licence, URL source, date de mise à jour), rang dans sa région selon l'attribut de taille de sa couche |
-| `GET /api/v1/datasets` | Datasets publiés (licence validée) avec licence, URL, date de mise à jour et nombre d'objets |
+| `GET /api/v1/datasets` | Datasets dont la licence est validée : licence, URL, version publiée (date, nombre d'objets) et dernier import (`lastImport` : statut, dates, durée, compteurs, erreurs) |
 | `GET /api/v1/tiles/{layer}/{z}/{x}/{y}` | Tuile vectorielle (MVT) d'une couche, mêmes filtres que `/infrastructures` ; `204` si vide ; `ETag` lié à la version publiée des Datasets (revalidation `304`) |
 | `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
 | `GET /api/v1/search?q=` | Recherche de lieux (régions, départements, communes) sans tenir compte de la casse ni des accents ; 10 résultats au plus |

@@ -98,6 +98,8 @@ test('each layer shows its source, licence and update date', async ({ page }) =>
   await expect(item).toContainText('Source : ODRE (RTE, Enedis et gestionnaires de réseaux)')
   await expect(item).toContainText('Licence Ouverte v2.0 (Etalab)')
   await expect(item).toContainText('mis à jour le 15/10/2026')
+  // The last import failed: the previous data is kept, and the panel says so.
+  await expect(item).toContainText('Dernière mise à jour en échec le 14/10/2026')
 })
 
 test('installations stacked at the same place are listed to choose from', async ({ page }) => {

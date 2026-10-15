@@ -112,9 +112,24 @@ export interface DatasetInfo {
   license: string
   licenseUrl: string
   sourceUrl: string
-  /** ISO date of the published version's import. */
-  updatedAt: string
+  /** ISO date of the published version's import (null when never published). */
+  updatedAt: string | null
   count?: number
+  published?: boolean
+  lastImport?: ImportInfo | null
+}
+
+export interface ImportInfo {
+  id: number
+  status: 'running' | 'succeeded' | 'failed'
+  startedAt: string
+  finishedAt: string | null
+  durationMs: number | null
+  imported: number
+  rejected: number
+  repaired: number
+  skipped: number
+  errors: string[]
 }
 
 export interface InfrastructureDetail {
