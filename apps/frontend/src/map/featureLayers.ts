@@ -5,6 +5,7 @@ import type {
   LayerSpecification,
   MapLayerMouseEvent,
   MapMouseEvent,
+  PointLike,
   Map as MapLibreMap,
   VectorTileSource,
 } from 'maplibre-gl'
@@ -24,8 +25,8 @@ export interface LayerEvents {
   onStatus: (layerId: string, status: LayerStatus | undefined) => void
   /** A feature is hovered (or nothing anymore), at a point in map pixels. */
   onHover: (hover: { layer: Layer; properties: Record<string, unknown>; x: number; y: number } | null) => void
-  /** Features under a click (several when they share a location). */
-  onSelect: (features: { id: string; name: string }[]) => void
+  /** Features under a click or the keyboard crosshair (several when they share a location). */
+  onSelect: (features: { id: string; name: string }[], via: 'pointer' | 'keyboard') => void
 }
 
 /** A layer to display, with the filters to apply to it. */
@@ -161,19 +162,35 @@ export class FeatureLayerManager {
    * at the same place are all offered.
    */
   private readonly onClick = (e: MapMouseEvent) => {
+    this.selectAt(e.point)
+  }
+
+  /**
+   * Offers the features of all active layers at a screen point (several when
+   * they are stacked); with a radius, the ones around it (keyboard selection).
+   */
+  selectAt(point: { x: number; y: number }, radius = 0, via: 'pointer' | 'keyboard' = 'pointer'): boolean {
     const layers = [...this.active.values()]
       .flatMap((entry) => drawnLayers(entry.layer).filter((d) => d.interactive).map((d) => d.id))
       .filter((id) => this.map.getLayer(id))
-    if (layers.length === 0) return
+    if (layers.length === 0) return false
     const seen = new Set<string>()
     const picked: { id: string; name: string }[] = []
-    for (const f of this.map.queryRenderedFeatures(e.point, { layers })) {
+    const area: PointLike | [PointLike, PointLike] =
+      radius > 0
+        ? [
+            [point.x - radius, point.y - radius],
+            [point.x + radius, point.y + radius],
+          ]
+        : [point.x, point.y]
+    for (const f of this.map.queryRenderedFeatures(area, { layers })) {
       const fid: unknown = f.properties.id
       if (typeof fid !== 'string' || seen.has(fid)) continue
       seen.add(fid)
       picked.push({ id: fid, name: String(f.properties.name ?? fid) })
     }
-    if (picked.length > 0) this.events.onSelect(picked.sort((a, b) => a.name.localeCompare(b.name, 'fr')))
+    if (picked.length > 0) this.events.onSelect(picked.sort((a, b) => a.name.localeCompare(b.name, 'fr')), via)
+    return picked.length > 0
   }
 
   constructor(

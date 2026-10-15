@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchDatasets } from './api/client'
 import type { PlaceResult, Territory } from './api/types'
 import { useApi } from './api/useApi'
@@ -12,6 +12,7 @@ import { useTerritories } from './layers/useTerritories'
 import { AtlasMap, type Camera, type MapFocus } from './map/AtlasMap'
 import type { LayerRequest } from './map/featureLayers'
 import { TopBar } from './shell/TopBar'
+import { useMediaQuery, WIDE } from './state/useMediaQuery'
 import { useTheme } from './state/theme'
 import { useViewState } from './state/useViewState'
 import type { BasemapId } from './state/viewState'
@@ -28,8 +29,16 @@ export function App() {
   const datasets = useApi(fetchDatasets)
   const [statuses, setStatuses] = useState<LayerStatuses>({})
   const [focus, setFocus] = useState<MapFocus>()
+  const wide = useMediaQuery(WIDE)
+  const [drawerOpen, setDrawer] = useState(false)
+  // The drawer only exists on small screens.
+  const drawer = drawerOpen && !wide
+  const layersToggle = useRef<HTMLButtonElement>(null)
+  // Where the focus returns when the sheet closes (the map, for keyboard users).
+  const sheetOpener = useRef<HTMLElement | null>(null)
   // Names of the features under the last click; the URL only has the opened id.
   const [candidates, setCandidates] = useState<Selection['candidates']>()
+  const [viaKeyboard, setViaKeyboard] = useState(false)
 
   const active = useMemo(() => new Set(state.layers), [state.layers])
 
@@ -87,13 +96,15 @@ export function App() {
   }
 
   const selection: Selection | undefined = state.selected
-    ? { candidates: candidates ?? [{ id: state.selected, name: state.selected }], chosen: state.selected }
+    ? { candidates: candidates ?? [{ id: state.selected, name: state.selected }], chosen: state.selected, viaKeyboard }
     : candidates && candidates.length > 1
-      ? { candidates }
+      ? { candidates, viaKeyboard }
       : undefined
 
   const select = useCallback(
-    (found: Selection['candidates']) => {
+    (found: Selection['candidates'], via: 'pointer' | 'keyboard') => {
+      sheetOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setViaKeyboard(via === 'keyboard')
       setCandidates(found)
       update({ selected: found.length === 1 ? found[0]?.id : undefined })
     },
@@ -114,18 +125,51 @@ export function App() {
       })
   }, [catalog, active, state.territory, state.filters])
 
+  const closeDrawer = useCallback(() => setDrawer(false), [])
+  // Once the drawer has closed (the page is no longer inert), the focus goes
+  // back to the button that opened it.
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (wasOpen.current && !drawer) layersToggle.current?.focus()
+    wasOpen.current = drawer
+  }, [drawer])
+  const closeSheet = useCallback(() => {
+    setCandidates(undefined)
+    update({ selected: undefined })
+    // Back to where the selection was made, if it is still there.
+    if (sheetOpener.current?.isConnected) sheetOpener.current.focus()
+  }, [update])
+
+  // Escape closes the layers drawer, or else the open sheet.
+  const hasSelection = selection !== undefined
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (drawer) closeDrawer()
+      else if (hasSelection) closeSheet()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drawer, hasSelection, closeDrawer, closeSheet])
+
   const catalogData = catalog.status === 'ready' ? catalog.data : undefined
   const territoryData = territories.status === 'ready' ? territories.data : undefined
 
   return (
     <div className="flex h-dvh flex-col bg-slate-950 text-slate-100">
-      <TopBar
-        onPlace={goToPlace}
-        basemap={state.basemap}
-        onBasemap={(basemap) => update({ basemap })}
-        theme={theme}
-        onTheme={changeTheme}
-      />
+      {/* While the drawer is open (a modal dialog), the rest of the page is inert. */}
+      <div className="contents" inert={drawer}>
+        <TopBar
+          layersToggle={layersToggle}
+          layersOpen={drawer}
+          onLayers={() => setDrawer((d) => !d)}
+          onPlace={goToPlace}
+          basemap={state.basemap}
+          onBasemap={(basemap) => update({ basemap })}
+          theme={theme}
+          onTheme={changeTheme}
+        />
+      </div>
       <main className="relative flex min-h-0 flex-1">
         <LayerPanel
           state={catalog}
@@ -138,28 +182,33 @@ export function App() {
           territories={territories}
           territory={state.territory}
           onTerritory={chooseTerritory}
+          open={drawer}
+          wide={wide}
+          onClose={closeDrawer}
         />
-        <AtlasMap
-          layers={requests}
-          catalog={catalogData}
-          basemap={state.basemap}
-          initialCamera={state.camera}
-          jumpTo={jumpTo}
-          focus={focus}
-          onCameraChange={moved}
-          onLayerStatus={setStatus}
-          onSelect={select}
-        />
-        <DetailsPanel
-          selection={selection}
-          catalog={catalogData}
-          territories={territoryData}
-          onChoose={(chosen) => update({ selected: chosen })}
-          onClose={() => {
-            setCandidates(undefined)
-            update({ selected: undefined })
-          }}
-        />
+        {drawer && (
+          <div aria-hidden className="fixed inset-0 z-[25] bg-slate-950/60 lg:hidden" onClick={closeDrawer} />
+        )}
+        <div className="contents" inert={drawer}>
+          <AtlasMap
+            layers={requests}
+            catalog={catalogData}
+            basemap={state.basemap}
+            initialCamera={state.camera}
+            jumpTo={jumpTo}
+            focus={focus}
+            onCameraChange={moved}
+            onLayerStatus={setStatus}
+            onSelect={select}
+          />
+          <DetailsPanel
+            selection={selection}
+            catalog={catalogData}
+            territories={territoryData}
+            onChoose={(chosen) => update({ selected: chosen })}
+            onClose={closeSheet}
+          />
+        </div>
       </main>
     </div>
   )

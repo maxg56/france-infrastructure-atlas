@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { Catalog, DatasetInfo, Layer } from '../api/types'
 import { formatShortDate } from '../details/format'
 import type { LayerFilterValues } from './filters'
@@ -24,15 +25,36 @@ interface PanelProps extends Props {
   territories: TerritoriesState
   territory: TerritorySelection
   onTerritory: (value: TerritorySelection, focus: Territory | undefined) => void
+  /** Below lg, the panel is a drawer over the map. */
+  open: boolean
+  /** Whether the panel sits beside the map (lg and up) rather than in a drawer. */
+  wide: boolean
+  onClose: () => void
 }
 
-export function LayerPanel({ territories, territory, onTerritory, ...props }: PanelProps) {
+export function LayerPanel({ territories, territory, onTerritory, open, wide, onClose, ...props }: PanelProps) {
   const { state, active } = props
+  const close = useRef<HTMLButtonElement>(null)
+  // A drawer that opens takes the focus.
+  useEffect(() => {
+    if (open) close.current?.focus()
+  }, [open])
   return (
     <aside
+      id="layers-panel"
       aria-label="Couches"
-      className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r border-slate-800 bg-slate-900 p-4"
+      // The open drawer is a modal dialog; beside the map it is a plain panel.
+      {...(open && !wide ? { role: 'dialog', 'aria-modal': true } : {})}
+      className={`${open ? 'fixed inset-y-0 left-0 z-30 flex shadow-2xl' : 'hidden'} w-80 max-w-[85vw] shrink-0 flex-col gap-4 overflow-y-auto border-r border-slate-800 bg-slate-900 p-4 lg:static lg:z-auto lg:flex lg:w-72 lg:shadow-none`}
     >
+      <button
+        ref={close}
+        type="button"
+        onClick={onClose}
+        className="self-end rounded px-2 text-sm text-slate-400 hover:bg-slate-800 lg:hidden"
+      >
+        Fermer le panneau des couches
+      </button>
       <TerritoryFilter state={territories} value={territory} onChange={onTerritory} />
       <h2 className="text-sm font-semibold tracking-wide text-slate-400 uppercase">Couches</h2>
       <LayerPanelBody {...props} />

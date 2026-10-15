@@ -57,7 +57,7 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
   }
 
   return (
-    <div className="relative w-full max-w-sm">
+    <div className="relative w-full">
       <input
         type="search"
         role="combobox"
@@ -77,6 +77,8 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
+            // Handled here: the page's Escape (closing panels) must not run too.
+            if (open) e.preventDefault()
             setOpen(false)
           } else if (e.key === 'ArrowDown' && options.length > 0) {
             e.preventDefault()

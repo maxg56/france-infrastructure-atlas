@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { fetchInfrastructure } from '../api/client'
 import type { Catalog, InfrastructureDetail, Territories } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -9,6 +9,8 @@ import { categoryLabel } from './labels'
 export interface Selection {
   candidates: { id: string; name: string }[]
   chosen?: string | undefined
+  /** Selected with the keyboard: the choices take the focus. */
+  viaKeyboard?: boolean
 }
 
 interface Props {
@@ -26,12 +28,17 @@ export function DetailsPanel({ selection, catalog, territories, onChoose, onClos
     <aside
       aria-label="Détails"
       // Below lg, the panel only appears (over the map) once something is selected.
-      className={`${selection ? 'absolute top-12 right-0 bottom-0 z-20 block shadow-xl' : 'hidden'} w-80 max-w-full shrink-0 overflow-y-auto border-l border-slate-800 bg-slate-900 p-4 lg:static lg:block lg:shadow-none`}
+      className={`${selection ? 'absolute inset-y-0 right-0 z-20 block shadow-xl' : 'hidden'} w-80 max-w-full shrink-0 overflow-y-auto border-l border-slate-800 bg-slate-900 p-4 lg:static lg:block lg:shadow-none`}
     >
       {selection === undefined ? (
         <p className="text-sm text-slate-400">Sélectionnez un élément sur la carte pour afficher sa fiche.</p>
       ) : id === undefined ? (
-        <Choices candidates={selection.candidates} onChoose={onChoose} onClose={onClose} />
+        <Choices
+          candidates={selection.candidates}
+          focus={selection.viaKeyboard === true}
+          onChoose={onChoose}
+          onClose={onClose}
+        />
       ) : (
         <Sheet
           key={id}
@@ -61,21 +68,29 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 
 function Choices({
   candidates,
+  focus,
   onChoose,
   onClose,
 }: {
   candidates: Selection['candidates']
+  focus: boolean
   onChoose: (id: string) => void
   onClose: () => void
 }) {
+  // Keyboard users land on the first choice (a pointer user keeps the map).
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (focus) first.current?.focus()
+  }, [focus, candidates])
   return (
     <div className="flex flex-col gap-3">
       <CloseButton onClose={onClose} />
       <p className="text-sm text-slate-300">{candidates.length} éléments à cet endroit</p>
       <ul aria-label="Éléments à cet endroit" className="flex flex-col gap-1">
-        {candidates.map((c) => (
+        {candidates.map((c, i) => (
           <li key={c.id}>
             <button
+              ref={i === 0 ? first : undefined}
               type="button"
               className="w-full rounded px-2 py-1 text-left text-sm text-sky-300 hover:bg-slate-800"
               onClick={() => onChoose(c.id)}

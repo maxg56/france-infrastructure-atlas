@@ -96,6 +96,8 @@ export function AtlasMap({
   const [map, setMap] = useState<MapLibreMap>()
   const [manager, setManager] = useState<FeatureLayerManager>()
   const [hover, setHover] = useState<Hover>(null)
+  const [keyboardFocus, setKeyboardFocus] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
   const [basemapFailed, setBasemapFailed] = useState(false)
   // The manager is created once; keep it calling the latest callbacks.
   const callbacks = useRef({ onLayerStatus, onSelect, onCameraChange })
@@ -122,6 +124,31 @@ export function AtlasMap({
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
     window.__atlasMap = map
 
+    // Keyboard: arrows pan and +/- zoom (MapLibre); Enter opens what lies
+    // under the crosshair shown at the centre while the map has the focus.
+    const canvas = map.getCanvas()
+    canvas.setAttribute(
+      'aria-label',
+      'Navigation : flèches pour se déplacer, + et − pour zoomer, Entrée pour ouvrir l\'élément sous le réticule',
+    )
+    const onFocus = () => setKeyboardFocus(canvas.matches(':focus-visible'))
+    const onBlur = () => setKeyboardFocus(false)
+    const onPointer = () => setKeyboardFocus(false)
+    const onKey = (e: KeyboardEvent) => {
+      // Any key on the map: show the crosshair, even if it was focused by a click.
+      setKeyboardFocus(true)
+      if (e.key !== 'Enter' || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      // The focus moves to the choices: this Enter must not also press the first one.
+      e.preventDefault()
+      const c = map.getContainer()
+      const found = layerManager?.selectAt({ x: c.clientWidth / 2, y: c.clientHeight / 2 }, 16, 'keyboard')
+      setAnnouncement(found ? '' : 'Aucun élément sous le réticule.')
+    }
+    canvas.addEventListener('focus', onFocus)
+    canvas.addEventListener('blur', onBlur)
+    canvas.addEventListener('pointerdown', onPointer)
+    canvas.addEventListener('keydown', onKey)
+
     // A basemap style that fails to load would leave the map without a style,
     // and every data layer unusable: fall back to a plain background. Only the
     // initial style load counts; later errors (a missing tile…) are left alone.
@@ -139,12 +166,16 @@ export function AtlasMap({
       layerManager = new FeatureLayerManager(map, {
         onStatus: (id, status) => callbacks.current.onLayerStatus(id, status),
         onHover: setHover,
-        onSelect: (id) => callbacks.current.onSelect(id),
+        onSelect: (features, via) => callbacks.current.onSelect(features, via),
       })
       setManager(layerManager)
       setMap(map)
     })
     return () => {
+      canvas.removeEventListener('focus', onFocus)
+      canvas.removeEventListener('blur', onBlur)
+      canvas.removeEventListener('pointerdown', onPointer)
+      canvas.removeEventListener('keydown', onKey)
       layerManager?.destroy()
       map.remove()
       delete window.__atlasMap
@@ -206,11 +237,21 @@ export function AtlasMap({
           `.maplibregl-map { position: relative }` overrides Tailwind's layered utilities. */}
       <div ref={container} className="h-full w-full" />
       {basemapFailed && (
-        <p className="absolute top-2 left-2 rounded bg-slate-950/90 px-2 py-1 text-xs text-amber-300 ring-1 ring-slate-700">
+        <p className="absolute top-2 right-14 left-2 rounded bg-slate-950/90 px-2 py-1 text-xs text-amber-300 ring-1 ring-slate-700 sm:right-auto">
           Fond de carte indisponible : les couches restent consultables.
         </p>
       )}
       <DataAttribution layers={layers} />
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {keyboardFocus && (
+        <div
+          data-testid="crosshair"
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-1/2 z-10 size-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-sky-400 shadow-[0_0_0_2px_rgba(15,23,42,0.8)]"
+        />
+      )}
       {hover && catalog && (
         <Tooltip
           x={hover.x}
