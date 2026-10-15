@@ -66,6 +66,25 @@ type Layer struct {
 	ExportAllowed bool     `json:"exportAllowed" yaml:"exportAllowed"`
 	Filters       []Filter `json:"filters" yaml:"filters"`
 	Style         Style    `json:"style" yaml:"style"`
+	// Attributes lists, in order, the public attributes the detail sheet shows.
+	Attributes []DisplayAttribute `json:"attributes" yaml:"attributes"`
+}
+
+// DisplayKind tells the detail sheet how to format a value.
+type DisplayKind string
+
+const (
+	DisplayText   DisplayKind = "text"
+	DisplayNumber DisplayKind = "number"
+	DisplayDate   DisplayKind = "date"
+)
+
+// DisplayAttribute is one line of the detail sheet.
+type DisplayAttribute struct {
+	Attribute string      `json:"attribute" yaml:"attribute"`
+	Label     string      `json:"label" yaml:"label"`
+	Kind      DisplayKind `json:"kind" yaml:"kind"`
+	Unit      string      `json:"unit,omitempty" yaml:"unit"`
 }
 
 // Style holds the data-driven parts of a layer's symbology.
@@ -152,6 +171,14 @@ func (c *Catalog) normalize() {
 		if l.Filters == nil {
 			l.Filters = []Filter{}
 		}
+		if l.Attributes == nil {
+			l.Attributes = []DisplayAttribute{}
+		}
+		for j := range l.Attributes {
+			if l.Attributes[j].Kind == "" {
+				l.Attributes[j].Kind = DisplayText
+			}
+		}
 		l.MaxZoom = MaxSupportedZoom
 		if l.RawMaxZoom != nil {
 			l.MaxZoom = *l.RawMaxZoom
@@ -196,8 +223,29 @@ func (c *Catalog) validate() error {
 		if l.MinZoom < 0 || l.MinZoom > l.MaxZoom || l.MaxZoom > MaxSupportedZoom {
 			errs = append(errs, fmt.Errorf("layer %q: invalid zoom range %v-%v", l.ID, l.MinZoom, l.MaxZoom))
 		}
+		shown := map[string]DisplayKind{}
+		for _, a := range l.Attributes {
+			switch _, dup := shown[a.Attribute]; {
+			case a.Attribute == "":
+				errs = append(errs, fmt.Errorf("layer %q: an attribute has no name", l.ID))
+				continue
+			case a.Label == "":
+				errs = append(errs, fmt.Errorf("layer %q: attribute %q has no label", l.ID, a.Attribute))
+			case dup:
+				errs = append(errs, fmt.Errorf("layer %q: attribute %q is listed twice", l.ID, a.Attribute))
+			}
+			shown[a.Attribute] = a.Kind
+			switch a.Kind {
+			case DisplayText, DisplayNumber, DisplayDate:
+			default:
+				errs = append(errs, fmt.Errorf("layer %q: attribute %q has unknown kind %q", l.ID, a.Attribute, a.Kind))
+			}
+		}
 		if s := l.Style.SizeBy; s != nil && (s.Attribute == "" || s.Max <= 0) {
 			errs = append(errs, fmt.Errorf("layer %q: style.sizeBy needs an attribute and a positive max", l.ID))
+		} else if s != nil && shown[s.Attribute] != DisplayNumber {
+			// The sheet ranks by this attribute and labels the rank with its display label.
+			errs = append(errs, fmt.Errorf("layer %q: style.sizeBy attribute %q must be listed in attributes as a number", l.ID, s.Attribute))
 		}
 		attributes := map[string]bool{}
 		for _, f := range l.Filters {

@@ -23,3 +23,6 @@ layers:
         label: Puissance installée
         kind: range
         unit: MW
+    attributes:
+      - { attribute: puissance_mw, label: Puissance installée, kind: number, unit: MW }
+      - { attribute: technologie, label: Technologie }

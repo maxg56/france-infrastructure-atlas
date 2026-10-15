@@ -24,7 +24,7 @@ export function TerritoryFilter({ state, value, onChange }: Props) {
       </p>
     )
   }
-  const territories = state.status === 'ready' ? state.territories : { regions: [], departements: [] }
+  const territories = state.status === 'ready' ? state.data : { regions: [], departements: [] }
   const departements = territories.departements.filter((d) => d.region === value.region)
 
   return (

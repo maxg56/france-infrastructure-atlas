@@ -1,15 +1,18 @@
 import {
   type LngLatBoundsLike,
   Map as MapLibreMap,
+  type StyleSpecification,
   NavigationControl,
   ScaleControl,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useEffect, useRef, useState } from 'react'
-import type { BBox, Family } from '../api/types'
+import type { BBox, Catalog } from '../api/types'
+import { categoryLabel } from '../details/labels'
 import type { LayerStatus } from '../layers/status'
-import { FeatureLayerManager, type LayerRequest } from './featureLayers'
+import { FeatureLayerManager, type LayerEvents, type LayerRequest } from './featureLayers'
+import { Tooltip } from './Tooltip'
 
 declare global {
   interface Window {
@@ -34,21 +37,36 @@ export interface MapFocus {
   bbox: BBox
 }
 
-interface Props {
-  layers: LayerRequest[]
-  families: Family[]
-  focus: MapFocus | undefined
-  onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
+/**
+ * Used when the basemap cannot be loaded, so the data layers still work. No
+ * glyphs: the font server is likely down too, so cluster counts are not labelled.
+ */
+const FALLBACK_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0b1220' } }],
 }
 
-export function AtlasMap({ layers, families, focus, onLayerStatus }: Props) {
+interface Props {
+  layers: LayerRequest[]
+  catalog: Catalog | undefined
+  focus: MapFocus | undefined
+  onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
+  onSelect: LayerEvents['onSelect']
+}
+
+type Hover = Parameters<LayerEvents['onHover']>[0]
+
+export function AtlasMap({ layers, catalog, focus, onLayerStatus, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap>()
   const [manager, setManager] = useState<FeatureLayerManager>()
-  // The manager is created once; keep it calling the latest callback.
-  const onLayerStatusRef = useRef(onLayerStatus)
+  const [hover, setHover] = useState<Hover>(null)
+  const [basemapFailed, setBasemapFailed] = useState(false)
+  // The manager is created once; keep it calling the latest callbacks.
+  const callbacks = useRef({ onLayerStatus, onSelect })
   useEffect(() => {
-    onLayerStatusRef.current = onLayerStatus
+    callbacks.current = { onLayerStatus, onSelect }
   })
 
   useEffect(() => {
@@ -64,9 +82,25 @@ export function AtlasMap({ layers, families, focus, onLayerStatus }: Props) {
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
     window.__atlasMap = map
 
+    // A basemap style that fails to load would leave the map without a style,
+    // and every data layer unusable: fall back to a plain background. Only the
+    // initial style load counts; later errors (a missing tile…) are left alone.
+    const onError = () => {
+      if (map.isStyleLoaded() !== false) return
+      map.off('error', onError)
+      setBasemapFailed(true)
+      map.setStyle(FALLBACK_STYLE)
+    }
+    map.on('error', onError)
+    map.once('load', () => map.off('error', onError))
+
     let layerManager: FeatureLayerManager | undefined
     map.once('load', () => {
-      layerManager = new FeatureLayerManager(map, (id, status) => onLayerStatusRef.current(id, status))
+      layerManager = new FeatureLayerManager(map, {
+        onStatus: (id, status) => callbacks.current.onLayerStatus(id, status),
+        onHover: setHover,
+        onSelect: (id) => callbacks.current.onSelect(id),
+      })
       setManager(layerManager)
       setMap(map)
     })
@@ -84,15 +118,29 @@ export function AtlasMap({ layers, families, focus, onLayerStatus }: Props) {
     if (map && focus) map.fitBounds(focus.bbox, { padding: 32, maxZoom: 14, duration: 600 })
   }, [map, focus])
 
+  const families = catalog?.families
   useEffect(() => {
-    manager?.sync(layers, families)
+    manager?.sync(layers, families ?? [])
   }, [manager, layers, families])
 
   return (
-    <section aria-label="Carte" className="min-w-0 flex-1">
+    <section aria-label="Carte" className="relative min-w-0 flex-1">
       {/* Sized with h-full, not absolute positioning: MapLibre's unlayered
           `.maplibregl-map { position: relative }` overrides Tailwind's layered utilities. */}
       <div ref={container} className="h-full w-full" />
+      {basemapFailed && (
+        <p className="absolute top-2 left-2 rounded bg-slate-950/90 px-2 py-1 text-xs text-amber-300 ring-1 ring-slate-700">
+          Fond de carte indisponible : les couches restent consultables.
+        </p>
+      )}
+      {hover && catalog && (
+        <Tooltip
+          x={hover.x}
+          y={hover.y}
+          title={String(hover.properties.name ?? '')}
+          subtitle={categoryLabel(catalog, hover.layer, hover.properties.subcategory)}
+        />
+      )}
     </section>
   )
 }

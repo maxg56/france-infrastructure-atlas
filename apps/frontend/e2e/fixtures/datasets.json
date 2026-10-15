@@ -1,0 +1,14 @@
+{
+ "datasets": [
+  {
+   "id": "odre-registre-production",
+   "name": "Registre national des installations de production et de stockage d'électricité",
+   "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+   "license": "Licence Ouverte v2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/registre/",
+   "updatedAt": "2026-10-15T09:30:00Z",
+   "count": 8341
+  }
+ ]
+}

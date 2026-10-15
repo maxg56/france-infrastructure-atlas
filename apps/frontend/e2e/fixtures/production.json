@@ -238,6 +238,23 @@
     "subcategory": "energies-marines",
     "puissance_mw": 240
    }
+  },
+  {
+   "type": "Feature",
+   "id": "odre-registre-production:cruas-2",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.7597,
+     44.6578
+    ]
+   },
+   "properties": {
+    "name": "Cruas groupe 2",
+    "dataset": "odre-registre-production",
+    "subcategory": "nucleaire",
+    "puissance_mw": 915
+   }
   }
  ]
 }

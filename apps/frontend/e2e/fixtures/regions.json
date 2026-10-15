@@ -23,6 +23,17 @@
  ],
  "departements": [
   {
+   "code": "07",
+   "nom": "Ardèche",
+   "region": "84",
+   "bbox": [
+    3.86,
+    44.26,
+    4.89,
+    45.37
+   ]
+  },
+  {
    "code": "29",
    "nom": "Finistère",
    "region": "53",

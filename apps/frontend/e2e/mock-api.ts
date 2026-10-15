@@ -28,17 +28,25 @@ function isStatusReply(r: Reply): r is { status: number; body: Json } {
  * Serves /api/** from the given routes (keyed by path, e.g. "/api/v1/layers")
  * and keeps the test offline: the basemap style and glyphs are stubbed, any other
  * external request is aborted, and unknown API routes fail with 404.
- * Reference data every page loads (territories) has a default fixture.
+ * Reference data every page loads (territories, datasets) has a default fixture.
  * Returns the list of API URLs requested, in order.
  */
-export async function mockApi(page: Page, overrides: ApiRoutes): Promise<URL[]> {
-  const routes: ApiRoutes = { '/api/v1/regions': fixture('regions.json'), ...overrides }
+export async function mockApi(
+  page: Page,
+  overrides: ApiRoutes,
+  { basemap = true }: { basemap?: boolean } = {},
+): Promise<URL[]> {
+  const routes: ApiRoutes = {
+    '/api/v1/regions': fixture('regions.json'),
+    '/api/v1/datasets': fixture('datasets.json'),
+    ...overrides,
+  }
   const requested: URL[] = []
   await page.route(
     (url) => url.hostname !== 'localhost',
     (route: Route) => {
       const url = route.request().url()
-      if (url.endsWith('style.json')) return route.fulfill({ json: basemapStyle })
+      if (url.endsWith('style.json')) return basemap ? route.fulfill({ json: basemapStyle }) : route.abort()
       // An empty glyph range is valid: labels render as nothing, tiles still complete.
       if (url.startsWith('https://glyphs.invalid/')) {
         return route.fulfill({ body: Buffer.alloc(0), contentType: 'application/x-protobuf' })
@@ -49,7 +57,8 @@ export async function mockApi(page: Page, overrides: ApiRoutes): Promise<URL[]> 
   await page.route('**/api/**', (route: Route) => {
     const url = new URL(route.request().url())
     requested.push(url)
-    const entry = routes[url.pathname]
+    // Routes are keyed by decoded path (ids contain ':', which the client encodes).
+    const entry = routes[decodeURIComponent(url.pathname)]
     if (entry === undefined) {
       return route.fulfill({
         status: 404,

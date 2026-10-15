@@ -38,3 +38,13 @@ export async function renderedSource(page: Page, sourceId: string) {
     }
   }, sourceId)
 }
+
+/** Page coordinates of a geographic position on the map. */
+export async function screenPoint(page: Page, lngLat: [number, number]) {
+  const projected = await page.evaluate((ll) => {
+    const p = window.__atlasMap!.project(ll)
+    return { x: p.x, y: p.y }
+  }, lngLat)
+  const box = await page.locator('canvas.maplibregl-canvas').boundingBox()
+  return { x: box!.x + projected.x, y: box!.y + projected.y }
+}

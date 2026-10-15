@@ -1,4 +1,5 @@
-import type { Catalog, Layer } from '../api/types'
+import type { Catalog, DatasetInfo, Layer } from '../api/types'
+import { formatShortDate } from '../details/format'
 import type { LayerFilterValues } from './filters'
 import { groupLayersByFamily } from './group'
 import { LayerFilters } from './LayerFilters'
@@ -16,6 +17,7 @@ interface Props {
   onToggle: (layerId: string, active: boolean) => void
   filters: Readonly<Record<string, LayerFilterValues>>
   onFilter: (layerId: string, values: LayerFilterValues) => void
+  datasets: DatasetInfo[]
 }
 
 interface PanelProps extends Props {
@@ -34,7 +36,7 @@ export function LayerPanel({ territories, territory, onTerritory, ...props }: Pa
       <TerritoryFilter state={territories} value={territory} onChange={onTerritory} />
       <h2 className="text-sm font-semibold tracking-wide text-slate-400 uppercase">Couches</h2>
       <LayerPanelBody {...props} />
-      {state.status === 'ready' && <Legend catalog={state.catalog} active={active} />}
+      {state.status === 'ready' && <Legend catalog={state.data} active={active} />}
     </aside>
   )
 }
@@ -55,7 +57,7 @@ function LayerPanelBody({ state, ...props }: Props) {
         </p>
       )
     case 'ready':
-      return <Families catalog={state.catalog} {...props} />
+      return <Families catalog={state.data} {...props} />
   }
 }
 
@@ -66,6 +68,7 @@ function Families({
   onToggle,
   filters,
   onFilter,
+  datasets,
 }: { catalog: Catalog } & Omit<Props, 'state'>) {
   const groups = groupLayersByFamily(catalog)
   if (groups.length === 0) {
@@ -87,6 +90,7 @@ function Families({
             onToggle={onToggle}
             filters={filters[layer.id] ?? {}}
             onFilter={onFilter}
+            datasets={datasets.filter((d) => layer.datasets.includes(d.id))}
           />
         ))}
       </ul>
@@ -101,6 +105,7 @@ function LayerItem({
   onToggle,
   filters,
   onFilter,
+  datasets,
 }: {
   layer: Layer
   active: boolean
@@ -108,6 +113,7 @@ function LayerItem({
   onToggle: Props['onToggle']
   filters: LayerFilterValues
   onFilter: Props['onFilter']
+  datasets: DatasetInfo[]
 }) {
   return (
     <li>
@@ -120,6 +126,11 @@ function LayerItem({
         />
         {layer.label}
       </label>
+      {datasets.map((d) => (
+        <p key={d.id} className="mt-0.5 pl-6 text-[11px] leading-snug text-slate-500">
+          Source : {d.publisher} · {d.license} · mis à jour le {formatShortDate(d.updatedAt)}
+        </p>
+      ))}
       {active && status && <StatusLine status={status} />}
       {active && <LayerFilters layer={layer} values={filters} onChange={(v) => onFilter(layer.id, v)} />}
     </li>

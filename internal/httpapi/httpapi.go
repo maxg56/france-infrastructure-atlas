@@ -25,6 +25,8 @@ func New(d Deps) http.Handler {
 	get(mux, "/api/health", d.health)
 	get(mux, "/api/v1/layers", d.layers)
 	get(mux, "/api/v1/infrastructures", d.infrastructures)
+	get(mux, "/api/v1/infrastructures/{id}", d.infrastructure)
+	get(mux, "/api/v1/datasets", d.datasets)
 	get(mux, "/api/v1/regions", d.regions)
 	get(mux, "/api/v1/search", d.search)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

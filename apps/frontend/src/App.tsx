@@ -8,7 +8,9 @@ import { useCatalog } from './layers/useCatalog'
 import { useTerritories } from './layers/useTerritories'
 import { AtlasMap, type MapFocus } from './map/AtlasMap'
 import type { LayerRequest } from './map/featureLayers'
-import { DetailsPanel } from './shell/DetailsPanel'
+import { fetchDatasets } from './api/client'
+import { useApi } from './api/useApi'
+import { DetailsPanel, type Selection } from './details/DetailsPanel'
 import { TopBar } from './shell/TopBar'
 
 /** Metropolitan France, Corsica included. */
@@ -17,6 +19,8 @@ const FRANCE: MapFocus = { bbox: [-5.5, 41.2, 10.0, 51.3] }
 export function App() {
   const catalog = useCatalog()
   const territories = useTerritories()
+  const datasets = useApi(fetchDatasets)
+  const [selection, setSelection] = useState<Selection>()
   const [active, setActive] = useState<ReadonlySet<string>>(new Set())
   const [statuses, setStatuses] = useState<LayerStatuses>({})
   const [territory, setTerritory] = useState<TerritorySelection>({})
@@ -56,7 +60,7 @@ export function App() {
     const territoryParams: Record<string, string> = {}
     if (territory.region) territoryParams.region = territory.region
     if (territory.departement) territoryParams.departement = territory.departement
-    return catalog.catalog.layers
+    return catalog.data.layers
       .filter((l) => active.has(l.id))
       .map((layer) => {
         const values = filters[layer.id] ?? {}
@@ -67,7 +71,8 @@ export function App() {
         }
       })
   }, [catalog, active, territory, filters])
-  const families = useMemo(() => (catalog.status === 'ready' ? catalog.catalog.families : []), [catalog])
+  const catalogData = catalog.status === 'ready' ? catalog.data : undefined
+  const territoryData = territories.status === 'ready' ? territories.data : undefined
 
   return (
     <div className="flex h-dvh flex-col bg-slate-950 text-slate-100">
@@ -80,12 +85,25 @@ export function App() {
           onToggle={toggle}
           filters={filters}
           onFilter={setLayerFilters}
+          datasets={datasets.status === 'ready' ? datasets.data : []}
           territories={territories}
           territory={territory}
           onTerritory={chooseTerritory}
         />
-        <AtlasMap layers={requests} families={families} focus={focus} onLayerStatus={setStatus} />
-        <DetailsPanel />
+        <AtlasMap
+          layers={requests}
+          catalog={catalogData}
+          focus={focus}
+          onLayerStatus={setStatus}
+          onSelect={(candidates) => setSelection({ candidates })}
+        />
+        <DetailsPanel
+          selection={selection}
+          onChoose={(chosen) => setSelection((s) => s && { ...s, chosen })}
+          catalog={catalogData}
+          territories={territoryData}
+          onClose={() => setSelection(undefined)}
+        />
       </main>
     </div>
   )

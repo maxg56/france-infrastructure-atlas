@@ -1,0 +1,10 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: point
+    renderMode: features
+    style:
+      sizeBy: { attribute: puissance_mw, max: 100 }

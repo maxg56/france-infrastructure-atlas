@@ -1,5 +1,13 @@
 // The data client: the only module that knows the API contract.
-import type { ApiErrorBody, Catalog, InfrastructurePage, PlaceResult, Territories } from './types'
+import type {
+  ApiErrorBody,
+  Catalog,
+  DatasetInfo,
+  InfrastructureDetail,
+  InfrastructurePage,
+  PlaceResult,
+  Territories,
+} from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -87,4 +95,12 @@ export async function fetchInfrastructuresInView(
     cursor = res.nextCursor
   }
   return { features, complete: false }
+}
+
+export async function fetchDatasets(signal?: AbortSignal): Promise<DatasetInfo[]> {
+  return (await getJSON<{ datasets: DatasetInfo[] }>('/api/v1/datasets', signal)).datasets
+}
+
+export function fetchInfrastructure(id: string, signal?: AbortSignal): Promise<InfrastructureDetail> {
+  return getJSON<InfrastructureDetail>(`/api/v1/infrastructures/${encodeURIComponent(id)}`, signal)
 }

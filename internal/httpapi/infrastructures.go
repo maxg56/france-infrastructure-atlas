@@ -108,3 +108,41 @@ func parseBBox(v string) (geo.BBox, error) {
 	}
 	return b, nil
 }
+
+func (d Deps) infrastructure(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	// Rank within the région by the layer's size attribute (e.g. power), when it declares one.
+	rankBy := func(layerID string) string {
+		if layer, ok := d.Catalog.Layer(layerID); ok && layer.Style.SizeBy != nil {
+			return layer.Style.SizeBy.Attribute
+		}
+		return ""
+	}
+	detail, err := geo.Store{Pool: d.DB}.Get(r.Context(), id, rankBy)
+	if err == nil {
+		// Like the list, only layers the catalog exposes are served.
+		if _, ok := d.Catalog.Layer(detail.Layer); !ok {
+			err = geo.ErrNotFound
+		}
+	}
+	if errors.Is(err, geo.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "infrastructure inconnue : "+id)
+		return
+	}
+	if err != nil {
+		slog.ErrorContext(r.Context(), "get infrastructure", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal", "erreur lors de la lecture de l'infrastructure")
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+func (d Deps) datasets(w http.ResponseWriter, r *http.Request) {
+	list, err := geo.Store{Pool: d.DB}.Datasets(r.Context())
+	if err != nil {
+		slog.ErrorContext(r.Context(), "list datasets", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal", "erreur lors de la lecture des jeux de données")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"datasets": list})
+}

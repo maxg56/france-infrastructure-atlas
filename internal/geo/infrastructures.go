@@ -79,11 +79,7 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 	if q.Limit < 1 {
 		return Page{}, fmt.Errorf("list infrastructures: limit must be positive, got %d", q.Limit)
 	}
-	where := []string{
-		"i.layer = $1",
-		"d.validation_status = 'approved'",
-		"i.version_id = d.published_version_id",
-	}
+	where := []string{"i.layer = $1"}
 	args := []any{q.Layer}
 	if q.BBox != nil {
 		args = append(args, q.BBox.MinLon, q.BBox.MinLat, q.BBox.MaxLon, q.BBox.MaxLat)
@@ -130,7 +126,7 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 			}
 		}
 	}
-	from := "FROM infrastructures i JOIN datasets d ON d.id = i.dataset_id WHERE " + strings.Join(where, " AND ")
+	from := "FROM published_infrastructures i WHERE " + strings.Join(where, " AND ")
 
 	page := Page{Type: "FeatureCollection", Features: []Feature{}}
 	if q.After == "" {
@@ -169,16 +165,7 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 		}
 		f.Type = "Feature"
 		f.Geometry = json.RawMessage(geometry)
-		// Public attributes first, so they can never shadow the reserved keys.
-		f.Properties = attributes
-		if f.Properties == nil {
-			f.Properties = map[string]any{}
-		}
-		f.Properties["name"] = name
-		f.Properties["dataset"] = dataset
-		setIfPresent(f.Properties, "subcategory", subcategory)
-		setIfPresent(f.Properties, "region", region)
-		setIfPresent(f.Properties, "departement", departement)
+		f.Properties = properties(attributes, name, dataset, subcategory, region, departement)
 		page.Features = append(page.Features, f)
 	}
 	if err := rows.Err(); err != nil {
@@ -190,6 +177,21 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 		page.NextCursor = &next
 	}
 	return page, nil
+}
+
+// properties merges the public attributes with the reserved keys. Attributes
+// go first, so they can never shadow name, dataset, subcategory or territory.
+func properties(attributes map[string]any, name, dataset string, subcategory, region, departement *string) map[string]any {
+	p := attributes
+	if p == nil {
+		p = map[string]any{}
+	}
+	p["name"] = name
+	p["dataset"] = dataset
+	setIfPresent(p, "subcategory", subcategory)
+	setIfPresent(p, "region", region)
+	setIfPresent(p, "departement", departement)
+	return p
 }
 
 func setIfPresent(m map[string]any, key string, v *string) {

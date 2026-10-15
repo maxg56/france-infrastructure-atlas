@@ -1,5 +1,11 @@
 import type { Feature } from 'geojson'
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  MapLayerMouseEvent,
+  MapMouseEvent,
+  Map as MapLibreMap,
+} from 'maplibre-gl'
 import { fetchInfrastructuresInView, type QueryParams } from '../api/client'
 import type { Family, Layer } from '../api/types'
 import type { LayerStatus } from '../layers/status'
@@ -9,8 +15,19 @@ const LABEL_FONT = ['Montserrat Medium', 'Open Sans Bold', 'Noto Sans Regular']
 
 export const sourceId = (layer: Layer) => `layer:${layer.id}`
 
+/** What the manager reports back to the map component. */
+export interface LayerEvents {
+  onStatus: (layerId: string, status: LayerStatus | undefined) => void
+  /** A feature is hovered (or nothing anymore), at a point in map pixels. */
+  onHover: (hover: { layer: Layer; properties: Record<string, unknown>; x: number; y: number } | null) => void
+  /** Features under a click (several when they share a location). */
+  onSelect: (features: { id: string; name: string }[]) => void
+}
+
 interface Active {
   layer: Layer
+  /** Pointer handlers, kept to unregister them. */
+  handlers: [type: 'mousemove' | 'mouseleave' | 'click', layerId: string, fn: (e: MapLayerMouseEvent) => void][]
   params: QueryParams
   /** Stable serialization of params, to detect filter changes. */
   paramsKey: string
@@ -78,12 +95,35 @@ const keyOf = (params: QueryParams) =>
 export class FeatureLayerManager {
   private readonly active = new Map<string, Active>()
   private readonly onMoveEnd = () => this.refreshAll()
+  /**
+   * One click handler for all layers, so points of different layers stacked at
+   * the same place are all offered.
+   */
+  private readonly onClick = (e: MapMouseEvent) => {
+    const layers = [...this.active.values()]
+      .map((entry) => `${sourceId(entry.layer)}:points`)
+      .filter((id) => this.map.getLayer(id))
+    if (layers.length === 0) return
+    const seen = new Set<string>()
+    const picked: { id: string; name: string }[] = []
+    for (const f of this.map.queryRenderedFeatures(e.point, { layers })) {
+      const fid: unknown = f.properties.id
+      if (typeof fid !== 'string' || seen.has(fid)) continue
+      seen.add(fid)
+      picked.push({ id: fid, name: String(f.properties.name ?? fid) })
+    }
+    if (picked.length > 0) this.events.onSelect(picked.sort((a, b) => a.name.localeCompare(b.name, 'fr')))
+  }
+
+  private readonly onStatus: LayerEvents['onStatus']
 
   constructor(
     private readonly map: MapLibreMap,
-    private readonly onStatus: (layerId: string, status: LayerStatus | undefined) => void,
+    private readonly events: LayerEvents,
   ) {
+    this.onStatus = events.onStatus
     map.on('moveend', this.onMoveEnd)
+    map.on('click', this.onClick)
   }
 
   /**
@@ -123,14 +163,16 @@ export class FeatureLayerManager {
 
   destroy(): void {
     this.map.off('moveend', this.onMoveEnd)
+    this.map.off('click', this.onClick)
     for (const entry of this.active.values()) entry.controller?.abort()
     this.active.clear()
   }
 
   private add(layer: Layer, params: QueryParams, filter: ExpressionSpecification | null, color: string): Active {
-    const entry: Active = { layer, params, paramsKey: keyOf(params), color, features: [] }
+    const entry: Active = { layer, params, paramsKey: keyOf(params), color, features: [], handlers: [] }
     this.active.set(layer.id, entry)
     this.setSource(entry, filter)
+    this.listen(entry)
     this.refresh(entry)
     return entry
   }
@@ -144,6 +186,9 @@ export class FeatureLayerManager {
     const { layer, color } = entry
     const id = sourceId(layer)
     this.removeFromMap(layer)
+    // Removed layers emit no mouseleave: clear any hover they had.
+    this.map.getCanvas().style.cursor = ''
+    this.events.onHover(null)
     this.map.addSource(id, {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: entry.features },
@@ -167,7 +212,8 @@ export class FeatureLayerManager {
         'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 24],
       },
     })
-    this.map.addLayer({
+    // Labels need the style's glyphs (absent from the fallback style).
+    if (this.map.getStyle().glyphs) this.map.addLayer({
       id: `${id}:cluster-count`,
       type: 'symbol',
       source: id,
@@ -192,6 +238,54 @@ export class FeatureLayerManager {
     })
   }
 
+  /**
+   * Hover and click on points; click on a cluster zooms into it. Handlers bound
+   * to a layer id survive the layer being recreated by setSource.
+   */
+  private listen(entry: Active): void {
+    const id = sourceId(entry.layer)
+    const points = `${id}:points`
+    const clusters = `${id}:clusters`
+    const canvas = this.map.getCanvas()
+    entry.handlers = [
+      [
+        'mousemove',
+        points,
+        (e) => {
+          const f = e.features?.[0]
+          if (!f) return
+          canvas.style.cursor = 'pointer'
+          this.events.onHover({ layer: entry.layer, properties: f.properties, x: e.point.x, y: e.point.y })
+        },
+      ],
+      [
+        'mouseleave',
+        points,
+        () => {
+          canvas.style.cursor = ''
+          this.events.onHover(null)
+        },
+      ],
+      ['mousemove', clusters, () => (canvas.style.cursor = 'pointer')],
+      ['mouseleave', clusters, () => (canvas.style.cursor = '')],
+      [
+        'click',
+        clusters,
+        (e) => {
+          const f = e.features?.[0]
+          const clusterId = f?.properties.cluster_id
+          if (!f || typeof clusterId !== 'number' || f.geometry.type !== 'Point') return
+          const center = f.geometry.coordinates as [number, number]
+          void this.map
+            .getSource<GeoJSONSource>(id)
+            ?.getClusterExpansionZoom(clusterId)
+            .then((zoom) => this.map.easeTo({ center, zoom }))
+        },
+      ],
+    ]
+    for (const [type, layerId, fn] of entry.handlers) this.map.on(type, layerId, fn)
+  }
+
   private removeFromMap(layer: Layer): void {
     const id = sourceId(layer)
     for (const suffix of ['points', 'cluster-count', 'clusters']) {
@@ -202,6 +296,8 @@ export class FeatureLayerManager {
 
   private remove(entry: Active): void {
     entry.controller?.abort()
+    for (const [type, layerId, fn] of entry.handlers) this.map.off(type, layerId, fn)
+    this.events.onHover(null)
     this.removeFromMap(entry.layer)
     this.active.delete(entry.layer.id)
     this.onStatus(entry.layer.id, undefined)
@@ -243,8 +339,11 @@ export class FeatureLayerManager {
     this.onStatus(layer.id, { kind: 'loading' })
 
     fetchInfrastructuresInView(layer.id, bbox, entry.params, controller.signal)
-      .then(({ features, complete }) => {
+      .then(({ features: loaded, complete }) => {
         if (controller.signal.aborted) return
+        // MapLibre drops non-integer feature ids: copy the id into the
+        // properties, where promoteId and the click handler find it.
+        const features = loaded.map((f) => ({ ...f, properties: { ...f.properties, id: f.id } }))
         const source = this.map.getSource<GeoJSONSource>(sourceId(layer))
         source?.setData({ type: 'FeatureCollection', features })
         entry.loaded = { bbox, complete, zoom }

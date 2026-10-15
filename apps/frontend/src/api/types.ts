@@ -36,6 +36,8 @@ export interface Layer {
   exportAllowed: boolean
   filters: LayerFilter[]
   style?: LayerStyle
+  /** Public attributes shown on the detail sheet, in order. */
+  attributes?: DisplayAttribute[]
 }
 
 export interface LayerStyle {
@@ -90,4 +92,34 @@ export interface PlaceResult {
   label: string
   context?: string
   bbox: BBox
+}
+
+export interface DisplayAttribute {
+  attribute: string
+  label: string
+  kind: 'text' | 'number' | 'date'
+  unit?: string
+}
+
+export interface DatasetInfo {
+  id: string
+  name: string
+  publisher: string
+  license: string
+  licenseUrl: string
+  sourceUrl: string
+  /** ISO date of the published version's import. */
+  updatedAt: string
+  count?: number
+}
+
+export interface InfrastructureDetail {
+  type: 'Feature'
+  id: string
+  layer: string
+  geometry: Geometry
+  properties: InfrastructureProperties
+  dataset: DatasetInfo
+  /** Rank within its région by the layer's size attribute. */
+  context?: { attribute: string; rank: number; of: number; scope: string }
 }

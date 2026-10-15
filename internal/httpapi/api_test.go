@@ -100,6 +100,10 @@ func TestAPI(t *testing.T) {
 			len(l.Filters[0].Values) != 2 || l.Filters[1].Kind != catalog.FilterRange || l.Filters[1].Unit != "MW" {
 			t.Fatalf("filters = %+v", l.Filters)
 		}
+		if len(l.Attributes) != 2 || l.Attributes[0].Unit != "MW" || l.Attributes[0].Kind != catalog.DisplayNumber ||
+			l.Attributes[1].Kind != catalog.DisplayText {
+			t.Fatalf("attributes = %+v", l.Attributes)
+		}
 	})
 
 	t.Run("unknown routes return the uniform error format", func(t *testing.T) {
@@ -154,14 +158,15 @@ func TestAPI(t *testing.T) {
 
 func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 	cases := map[string]string{
-		"unknown family":      "testdata/invalid-unknown-family.yaml",
-		"duplicate layer id":  "testdata/invalid-duplicate-layer.yaml",
-		"unknown render mode": "testdata/invalid-render-mode.yaml",
-		"duplicate filter":    "testdata/invalid-duplicate-filter.yaml",
-		"empty family id":     "testdata/invalid-empty-family-id.yaml",
-		"zoom above 24":       "testdata/invalid-zoom.yaml",
-		"subcategory range":   "testdata/invalid-subcategory-range.yaml",
-		"filter wire format":  "testdata/invalid-filter-wire.yaml",
+		"unknown family":       "testdata/invalid-unknown-family.yaml",
+		"duplicate layer id":   "testdata/invalid-duplicate-layer.yaml",
+		"unknown render mode":  "testdata/invalid-render-mode.yaml",
+		"duplicate filter":     "testdata/invalid-duplicate-filter.yaml",
+		"empty family id":      "testdata/invalid-empty-family-id.yaml",
+		"zoom above 24":        "testdata/invalid-zoom.yaml",
+		"subcategory range":    "testdata/invalid-subcategory-range.yaml",
+		"filter wire format":   "testdata/invalid-filter-wire.yaml",
+		"sizeBy not displayed": "testdata/invalid-sizeby.yaml",
 	}
 	for name, path := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -169,5 +174,11 @@ func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 				t.Fatalf("catalog.Load(%s) succeeded, want an error", path)
 			}
 		})
+	}
+}
+
+func TestProductionCatalogIsValid(t *testing.T) {
+	if _, err := catalog.Load("../../configs/layers.yaml"); err != nil {
+		t.Fatalf("configs/layers.yaml: %v", err)
 	}
 }

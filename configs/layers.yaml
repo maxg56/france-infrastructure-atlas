@@ -5,6 +5,8 @@
 # Filtres : `attribute` est un attribut public de la couche, ou `subcategory`
 # (toujours énuméré). Types : enum (valeurs déclarées), range (bornes
 # numériques, `unit` facultative), boolean.
+# Attributs : lignes de la fiche détaillée, dans l'ordre (kind : text, number, date).
+# Style : `sizeBy` dimensionne les symboles et sert au rang de la fiche.
 families:
   - id: production
     label: Production énergétique
@@ -40,3 +42,11 @@ layers:
           - { value: geothermie, label: Géothermie }
           - { value: autre, label: Autre }
       - { attribute: puissance_mw, label: Puissance installée, kind: range, unit: MW }
+    # Lignes de la fiche détaillée, dans l'ordre.
+    attributes:
+      - { attribute: puissance_mw, label: Puissance installée, kind: number, unit: MW }
+      - { attribute: technologie, label: Technologie }
+      - { attribute: combustible, label: Combustible }
+      - { attribute: statut, label: Statut d'exploitation }
+      - { attribute: date_mise_en_service, label: Mise en service, kind: date }
+      - { attribute: nb_groupes, label: Nombre de groupes, kind: number }

@@ -56,7 +56,25 @@
      "attribute": "puissance_mw",
      "max": 1500
     }
-   }
+   },
+   "attributes": [
+    {
+     "attribute": "puissance_mw",
+     "label": "Puissance installée",
+     "kind": "number",
+     "unit": "MW"
+    },
+    {
+     "attribute": "technologie",
+     "label": "Technologie",
+     "kind": "text"
+    },
+    {
+     "attribute": "date_mise_en_service",
+     "label": "Mise en service",
+     "kind": "date"
+    }
+   ]
   },
   {
    "id": "gares",
