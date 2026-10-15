@@ -1,0 +1,43 @@
+# Local development stack: docker compose -f compose.dev.yaml up --build
+name: atlas-dev
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-atlas}
+      POSTGRES_USER: ${POSTGRES_USER:-atlas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atlas}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  api:
+    build: { context: ., target: api }
+    environment:
+      ATLAS_DATABASE_URL: postgres://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD:-atlas}@db:5432/${POSTGRES_DB:-atlas}?sslmode=disable
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+      args:
+        VITE_BASEMAP_STYLE_URL: ${VITE_BASEMAP_STYLE_URL:-}
+    ports:
+      - "${ATLAS_DEV_PORT:-8000}:8080"
+    depends_on: [api]
+    networks: [internal]
+
+volumes:
+  db-data:
+
+networks:
+  internal:

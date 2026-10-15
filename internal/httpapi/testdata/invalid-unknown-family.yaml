@@ -1,0 +1,3 @@
+families: []
+layers:
+  - { id: a, family: ghost, label: A, geometryType: point, renderMode: features }

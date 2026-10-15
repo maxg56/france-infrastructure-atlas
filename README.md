@@ -1,0 +1,47 @@
+# France Infrastructure Atlas
+
+Atlas cartographique privé et auto-hébergé des grandes infrastructures
+publiques françaises. Voir [`CONTEXT.md`](CONTEXT.md) pour le vocabulaire du
+domaine ; le spec et les tickets sont suivis dans les issues GitHub.
+
+## Démarrer la stack de dev
+
+```sh
+cp .env.example .env    # facultatif
+docker compose -f compose.dev.yaml up --build
+```
+
+L'application est servie sur <http://localhost:8000>. Le frontend est le seul
+service exposé ; il relaie `/api` vers l'API Go, et PostGIS reste sur le réseau
+interne.
+
+## Développer
+
+| Partie   | Emplacement      | Commandes                                                    |
+|----------|------------------|--------------------------------------------------------------|
+| API Go   | `apps/api`, `internal/` | `go run ./apps/api` (avec `ATLAS_DATABASE_URL`), `go test ./...` |
+| Frontend | `apps/frontend`  | `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` |
+
+Pour le frontend en mode dev (`pnpm dev`), Vite relaie `/api` vers
+`http://localhost:8080` (modifiable via `ATLAS_API_URL`).
+
+## Tests
+
+Deux seams, et seulement deux :
+
+1. **Backend** — `go test ./...` démarre un vrai PostGIS via testcontainers
+   (Docker requis), applique les migrations et vérifie le comportement
+   uniquement à travers l'API HTTP (`httptest`). Helpers : `internal/testkit`.
+2. **Frontend** — `pnpm test:e2e` pilote le build de production avec
+   Playwright ; toutes les requêtes `/api/**` sont servies depuis
+   `apps/frontend/e2e/fixtures` via `mockApi`. Les modules purs ont des tests
+   Vitest (`pnpm test`).
+
+## API
+
+| Route                | Description                                     |
+|----------------------|-------------------------------------------------|
+| `GET /api/health`    | État de l'API et de la base (`503` si la base est injoignable) |
+| `GET /api/v1/layers` | Catalogue des Familles et Couches               |
+
+Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

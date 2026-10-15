@@ -1,0 +1,11 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: point
+    renderMode: features
+    filters:
+      - { attribute: filiere, label: Filière, kind: range }
+      - { attribute: filiere, label: Filière bis, kind: range }

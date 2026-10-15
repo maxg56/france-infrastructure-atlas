@@ -1,0 +1,25 @@
+families:
+  - id: production
+    label: Production énergétique
+    color: "#f5a524"
+layers:
+  - id: production-installations
+    family: production
+    label: Installations de production
+    geometryType: point
+    renderMode: features
+    minZoom: 5
+    maxZoom: 22
+    datasets: [odre-registre-production]
+    exportAllowed: true
+    filters:
+      - attribute: filiere
+        label: Filière
+        kind: enum
+        values:
+          - { value: nucleaire, label: Nucléaire }
+          - { value: eolien, label: Éolien }
+      - attribute: puissance_mw
+        label: Puissance installée
+        kind: range
+        unit: MW

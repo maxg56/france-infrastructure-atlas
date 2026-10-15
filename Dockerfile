@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1
+# One Dockerfile, two deployable targets: `api` and `frontend`.
+
+# ---- Go API -----------------------------------------------------------------
+FROM golang:1.27-alpine AS api-build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY apps/api ./apps/api
+COPY internal ./internal
+COPY migrations ./migrations
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./apps/api
+
+FROM gcr.io/distroless/static-debian12:nonroot AS api
+WORKDIR /app
+COPY --from=api-build /out/api /app/api
+COPY configs /app/configs
+ENV ATLAS_HTTP_ADDR=:8080 \
+    ATLAS_LAYER_CATALOG=/app/configs/layers.yaml
+EXPOSE 8080
+USER nonroot:nonroot
+ENTRYPOINT ["/app/api"]
+
+# ---- Frontend ---------------------------------------------------------------
+FROM node:22-alpine AS frontend-build
+WORKDIR /src
+RUN npm install -g pnpm@11.9.0
+COPY apps/frontend/package.json apps/frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY apps/frontend ./
+ARG VITE_BASEMAP_STYLE_URL
+RUN pnpm build
+
+FROM nginxinc/nginx-unprivileged:1.29-alpine AS frontend
+COPY configs/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=frontend-build /src/dist /usr/share/nginx/html
+ENV ATLAS_API_UPSTREAM=http://api:8080
+EXPOSE 8080

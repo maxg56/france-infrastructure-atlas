@@ -1,0 +1,23 @@
+{
+  "families": [
+    { "id": "electricite", "label": "Réseau électrique", "color": "#f97316" },
+    { "id": "ferroviaire", "label": "Réseau ferroviaire", "color": "#22c55e" }
+  ],
+  "layers": [
+    {
+      "id": "lignes-400kv", "family": "electricite", "label": "Lignes 400 kV",
+      "geometryType": "line", "renderMode": "tiles", "minZoom": 4, "maxZoom": 22,
+      "datasets": ["odre-lignes"], "exportAllowed": true, "filters": []
+    },
+    {
+      "id": "lignes-225kv", "family": "electricite", "label": "Lignes 225 kV",
+      "geometryType": "line", "renderMode": "tiles", "minZoom": 6, "maxZoom": 22,
+      "datasets": ["odre-lignes"], "exportAllowed": true, "filters": []
+    },
+    {
+      "id": "lgv", "family": "ferroviaire", "label": "Lignes à grande vitesse",
+      "geometryType": "line", "renderMode": "tiles", "minZoom": 4, "maxZoom": 22,
+      "datasets": ["sncf-lignes"], "exportAllowed": true, "filters": []
+    }
+  ]
+}

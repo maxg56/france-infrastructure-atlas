@@ -1,0 +1,5 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - { id: world, family: f, label: World only, geometryType: point, renderMode: features, minZoom: 0, maxZoom: 0 }
+  - { id: default, family: f, label: Default, geometryType: point, renderMode: features }

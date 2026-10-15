@@ -1,0 +1,6 @@
+# Catalogue des Couches de l'atlas, groupées par Famille.
+# Le frontend construit le panneau des couches, les filtres et la légende
+# uniquement à partir de ce fichier (servi par GET /api/v1/layers).
+# Les couches sont ajoutées au fil des tickets d'ingestion.
+families: []
+layers: []

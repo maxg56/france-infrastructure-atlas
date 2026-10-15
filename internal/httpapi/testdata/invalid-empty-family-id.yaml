@@ -1,0 +1,4 @@
+families:
+  - { id: "", label: F, color: "#000000" }
+layers:
+  - { id: a, family: "", label: A, geometryType: point, renderMode: features }

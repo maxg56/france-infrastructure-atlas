@@ -1,0 +1,80 @@
+// Package httpapi exposes the atlas REST JSON API.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
+)
+
+// Pinger is the part of the database the API needs for health checks.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Deps are the API's collaborators.
+type Deps struct {
+	DB      Pinger
+	Catalog *catalog.Catalog
+}
+
+// New returns the API handler.
+func New(d Deps) http.Handler {
+	mux := http.NewServeMux()
+	get(mux, "/api/health", d.health)
+	get(mux, "/api/v1/layers", d.layers)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "route inconnue : "+r.Method+" "+r.URL.Path)
+	})
+	return mux
+}
+
+// get registers a read-only route. The pattern carries no method so that a
+// wrong method gets a 405 in the uniform error format rather than falling
+// through to the catch-all 404.
+func get(mux *http.ServeMux, path string, h http.HandlerFunc) {
+	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "méthode non autorisée : "+r.Method)
+			return
+		}
+		h(w, r)
+	})
+}
+
+func (d Deps) health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := d.DB.Ping(ctx); err != nil {
+		slog.WarnContext(r.Context(), "health: database unreachable", "error", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "database": "unavailable"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "database": "ok"})
+}
+
+func (d Deps) layers(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, d.Catalog)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		slog.Error("write response", "error", err)
+	}
+}
+
+type apiError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, map[string]apiError{"error": {Code: code, Message: message}})
+}

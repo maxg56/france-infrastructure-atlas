@@ -1,0 +1,190 @@
+// Package catalog describes the Couches (layers) the atlas can display,
+// grouped by Famille. The catalog is the single source the frontend uses to
+// build the layer panel, the filters and the legend.
+package catalog
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+
+	"gopkg.in/yaml.v3"
+)
+
+type RenderMode string
+
+const (
+	// RenderTiles serves the layer as vector tiles (large linear networks).
+	RenderTiles RenderMode = "tiles"
+	// RenderFeatures serves the layer as paginated GeoJSON by bounding box.
+	RenderFeatures RenderMode = "features"
+)
+
+type GeometryType string
+
+const (
+	GeometryPoint   GeometryType = "point"
+	GeometryLine    GeometryType = "line"
+	GeometryPolygon GeometryType = "polygon"
+)
+
+type FilterKind string
+
+const (
+	FilterEnum  FilterKind = "enum"
+	FilterRange FilterKind = "range"
+	FilterBool  FilterKind = "boolean"
+)
+
+// Catalog is the whole set of Familles and Couches.
+type Catalog struct {
+	Families []Family `json:"families" yaml:"families"`
+	Layers   []Layer  `json:"layers" yaml:"layers"`
+}
+
+// Family groups layers and carries their shared colour.
+type Family struct {
+	ID    string `json:"id" yaml:"id"`
+	Label string `json:"label" yaml:"label"`
+	Color string `json:"color" yaml:"color"`
+}
+
+// Layer is one displayable, toggleable set of Infrastructures.
+type Layer struct {
+	ID           string       `json:"id" yaml:"id"`
+	Family       string       `json:"family" yaml:"family"`
+	Label        string       `json:"label" yaml:"label"`
+	GeometryType GeometryType `json:"geometryType" yaml:"geometryType"`
+	RenderMode   RenderMode   `json:"renderMode" yaml:"renderMode"`
+	MinZoom      float64      `json:"minZoom" yaml:"minZoom"`
+	MaxZoom      float64      `json:"maxZoom" yaml:"-"`
+	// RawMaxZoom tells an absent maxZoom (defaults to MaxSupportedZoom) from an explicit 0.
+	RawMaxZoom    *float64 `json:"-" yaml:"maxZoom"`
+	Datasets      []string `json:"datasets" yaml:"datasets"`
+	ExportAllowed bool     `json:"exportAllowed" yaml:"exportAllowed"`
+	Filters       []Filter `json:"filters" yaml:"filters"`
+}
+
+// MaxSupportedZoom is the highest zoom a layer may declare.
+const MaxSupportedZoom = 24
+
+// Filter is an attribute filter a layer accepts.
+type Filter struct {
+	Attribute string        `json:"attribute" yaml:"attribute"`
+	Label     string        `json:"label" yaml:"label"`
+	Kind      FilterKind    `json:"kind" yaml:"kind"`
+	Unit      string        `json:"unit,omitempty" yaml:"unit"`
+	Values    []FilterValue `json:"values,omitempty" yaml:"values"`
+}
+
+// FilterValue is one allowed value of an enum filter.
+type FilterValue struct {
+	Value string `json:"value" yaml:"value"`
+	Label string `json:"label" yaml:"label"`
+}
+
+// Load reads and validates a catalog file.
+func Load(path string) (*Catalog, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read catalog: %w", err)
+	}
+	var c Catalog
+	if err := yaml.Unmarshal(raw, &c); err != nil {
+		return nil, fmt.Errorf("parse catalog %s: %w", path, err)
+	}
+	c.normalize()
+	if err := c.validate(); err != nil {
+		return nil, fmt.Errorf("invalid catalog %s: %w", path, err)
+	}
+	return &c, nil
+}
+
+// normalize replaces nil slices so the JSON contract always has arrays, and
+// applies zoom defaults.
+func (c *Catalog) normalize() {
+	if c.Families == nil {
+		c.Families = []Family{}
+	}
+	if c.Layers == nil {
+		c.Layers = []Layer{}
+	}
+	for i := range c.Layers {
+		l := &c.Layers[i]
+		if l.Datasets == nil {
+			l.Datasets = []string{}
+		}
+		if l.Filters == nil {
+			l.Filters = []Filter{}
+		}
+		l.MaxZoom = MaxSupportedZoom
+		if l.RawMaxZoom != nil {
+			l.MaxZoom = *l.RawMaxZoom
+		}
+	}
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func (c *Catalog) validate() error {
+	var errs []error
+	families := map[string]bool{}
+	for _, f := range c.Families {
+		if f.ID == "" || families[f.ID] {
+			errs = append(errs, fmt.Errorf("family %q: missing or duplicate id", f.ID))
+			continue
+		}
+		if !hexColor.MatchString(f.Color) {
+			errs = append(errs, fmt.Errorf("family %q: color %q is not #rrggbb", f.ID, f.Color))
+		}
+		families[f.ID] = true
+	}
+	layers := map[string]bool{}
+	for _, l := range c.Layers {
+		if l.ID == "" || layers[l.ID] {
+			errs = append(errs, fmt.Errorf("layer %q: missing or duplicate id", l.ID))
+		}
+		layers[l.ID] = true
+		if !families[l.Family] {
+			errs = append(errs, fmt.Errorf("layer %q: unknown family %q", l.ID, l.Family))
+		}
+		switch l.RenderMode {
+		case RenderTiles, RenderFeatures:
+		default:
+			errs = append(errs, fmt.Errorf("layer %q: unknown render mode %q", l.ID, l.RenderMode))
+		}
+		switch l.GeometryType {
+		case GeometryPoint, GeometryLine, GeometryPolygon:
+		default:
+			errs = append(errs, fmt.Errorf("layer %q: unknown geometry type %q", l.ID, l.GeometryType))
+		}
+		if l.MinZoom < 0 || l.MinZoom > l.MaxZoom || l.MaxZoom > MaxSupportedZoom {
+			errs = append(errs, fmt.Errorf("layer %q: invalid zoom range %v-%v", l.ID, l.MinZoom, l.MaxZoom))
+		}
+		attributes := map[string]bool{}
+		for _, f := range l.Filters {
+			if f.Attribute == "" || attributes[f.Attribute] {
+				errs = append(errs, fmt.Errorf("layer %q: filter %q: missing or duplicate attribute", l.ID, f.Attribute))
+			}
+			attributes[f.Attribute] = true
+			switch f.Kind {
+			case FilterEnum:
+				if len(f.Values) == 0 {
+					errs = append(errs, fmt.Errorf("layer %q: enum filter %q has no values", l.ID, f.Attribute))
+				}
+				values := map[string]bool{}
+				for _, v := range f.Values {
+					if values[v.Value] {
+						errs = append(errs, fmt.Errorf("layer %q: enum filter %q: duplicate value %q", l.ID, f.Attribute, v.Value))
+					}
+					values[v.Value] = true
+				}
+			case FilterRange, FilterBool:
+			default:
+				errs = append(errs, fmt.Errorf("layer %q: filter %q has unknown kind %q", l.ID, f.Attribute, f.Kind))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
