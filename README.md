@@ -22,6 +22,7 @@ docker compose -f compose.dev.yaml exec api /app/worker territoires
 docker compose -f compose.dev.yaml exec api /app/worker import odre-registre-production
 docker compose -f compose.dev.yaml exec api /app/worker import sncf-lignes
 docker compose -f compose.dev.yaml exec api /app/worker import sncf-gares
+docker compose -f compose.dev.yaml exec api /app/worker import rrn-routes
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
 ```
 

@@ -68,6 +68,8 @@ type Layer struct {
 	ExportAllowed bool     `json:"exportAllowed" yaml:"exportAllowed"`
 	Filters       []Filter `json:"filters" yaml:"filters"`
 	Style         Style    `json:"style" yaml:"style"`
+	// Attribution is shown on the map while the layer is active.
+	Attribution string `json:"attribution,omitempty" yaml:"attribution"`
 	// Attributes lists, in order, the public attributes the detail sheet shows.
 	Attributes []DisplayAttribute `json:"attributes" yaml:"attributes"`
 }

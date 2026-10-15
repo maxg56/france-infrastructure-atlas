@@ -6,6 +6,7 @@ import (
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/ingestion"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/odre"
+	"github.com/maxg56/france-infrastructure-atlas/internal/sources/rrn"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/sncf"
 )
 
@@ -15,6 +16,7 @@ func All() map[string]ingestion.Adapter {
 		odre.NewProductionAdapter(odre.PortalURL),
 		sncf.NewLinesAdapter(sncf.PortalURL),
 		sncf.NewStationsAdapter(sncf.PortalURL),
+		rrn.NewAdapter(rrn.DataGouvURL),
 	}
 	m := make(map[string]ingestion.Adapter, len(adapters))
 	for _, a := range adapters {

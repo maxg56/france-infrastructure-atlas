@@ -14,6 +14,9 @@ families:
   - id: ferroviaire
     label: Réseau ferroviaire
     color: "#a78bfa"
+  - id: routier
+    label: Réseau routier
+    color: "#38bdf8"
 
 layers:
   - id: production-installations
@@ -26,6 +29,7 @@ layers:
     minZoom: 6
     datasets: [odre-registre-production]
     exportAllowed: true
+    attribution: "Installations de production : © ODRE — Licence Ouverte"
     style:
       # Surface du symbole proportionnelle à la puissance (plus gros groupe : ~1 700 MW).
       sizeBy: { attribute: puissance_mw, max: 1700 }
@@ -63,6 +67,7 @@ layers:
     minZoom: 5
     datasets: [sncf-lignes]
     exportAllowed: true
+    attribution: "Lignes ferroviaires : © SNCF Réseau — ODbL"
     style:
       colorBy:
         attribute: electrification
@@ -113,6 +118,7 @@ layers:
     minZoom: 7
     datasets: [sncf-gares]
     exportAllowed: true
+    attribution: "Gares : © SNCF Gares & Connexions — ODbL"
     filters:
       - attribute: subcategory
         label: Catégorie
@@ -124,3 +130,39 @@ layers:
     attributes:
       - { attribute: trigramme, label: Trigramme }
       - { attribute: code_uic, label: Code UIC }
+
+  - id: routes-nationales
+    family: routier
+    label: Autoroutes et routes nationales
+    geometryType: line
+    # ~700 tronçons (route × département × gestionnaire) : tuiles vectorielles.
+    renderMode: tiles
+    minZoom: 5
+    datasets: [rrn-routes]
+    exportAllowed: true
+    attribution: "Routes : © Ministère de la Transition écologique — Licence Ouverte"
+    style:
+      colorBy:
+        attribute: subcategory
+        colors:
+          - { value: autoroute, color: "#38bdf8" }
+          - { value: nationale, color: "#bae6fd" }
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: autoroute, label: Autoroute }
+          - { value: nationale, label: Route nationale }
+      - attribute: gestionnaire_type
+        label: Gestionnaire
+        kind: enum
+        values:
+          - { value: concession, label: Société concessionnaire }
+          - { value: etat, label: État (DIR) }
+          - { value: collectivite, label: Collectivité }
+          - { value: autre, label: Autre }
+    attributes:
+      - { attribute: route, label: Route }
+      - { attribute: gestionnaire, label: Gestionnaire }
+      - { attribute: longueur_km, label: Longueur dans le département, kind: number, unit: km }

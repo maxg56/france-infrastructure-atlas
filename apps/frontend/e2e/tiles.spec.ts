@@ -107,3 +107,16 @@ test('clicking a line opens its sheet', async ({ page }) => {
   const sheet = page.getByRole('complementary', { name: 'Détails' })
   await expect(sheet.getByRole('heading').or(sheet.getByText('éléments à cet endroit'))).toBeVisible()
 })
+
+test('the source attribution shows while the layer is active', async ({ page }) => {
+  await setup(page)
+  const attribution = page.getByRole('list', { name: 'Sources des données affichées' })
+  const checkbox = panel(page).getByRole('checkbox', { name: 'Lignes ferroviaires' })
+
+  await checkbox.check()
+  await jumpTo(page, LYON, 8)
+  await expect(attribution).toContainText('© SNCF Réseau — ODbL')
+
+  await checkbox.uncheck()
+  await expect(attribution).toBeHidden()
+})

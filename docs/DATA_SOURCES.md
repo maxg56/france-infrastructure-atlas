@@ -112,3 +112,44 @@ Dataset `sncf-gares` — statut **approved**.
 
 Catégorie DRG : A (nationale), B (régionale), C (locale) ; une gare classée
 dans plusieurs segments (« A;B ») garde le plus élevé.
+
+## Réseau routier national — Ministère de la Transition écologique
+
+Dataset `rrn-routes` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | Ministère de la Transition écologique (DGITM) |
+| Licence       | Licence Ouverte v2.0 (Etalab) |
+| URL           | <https://www.data.gouv.fr/fr/datasets/57a837e2c751df5b90bb5dd4/> (« Liaisons du réseau routier national ») |
+| Format        | Archive shapefile annuelle (`VSMAP_TOUT`, Lambert-93) ; l'adaptateur prend la plus récente « Métropole SHP » |
+| Fréquence     | Annuelle (référentiel au 1ᵉʳ janvier) |
+| Couverture    | ~700 objets (route × département × gestionnaire) ; ~9 200 km d'autoroutes concédées |
+| Import        | `worker import rrn-routes` |
+
+**Pourquoi pas OpenStreetMap ?** Le PRD et le ticket envisageaient un extrait
+OSM. Une extraction nationale via Overpass n'est pas raisonnable (≈ 212 000
+voies dans l'emprise, plusieurs minutes pour un simple comptage, instances
+publiques en échec) et OSM ne porte pas de gestionnaire fiable. La source
+officielle couvre exactement le périmètre (autoroutes et routes nationales),
+fournit le **gestionnaire** et relève de la Licence Ouverte.
+
+**Périmètre retenu.** Autoroutes (`A…`) et routes nationales (`N…`), un seul
+sens de circulation (portées `D` et `U`, la portée `G` doublant les chaussées
+séparées). Bretelles, annexes et routes d'autres réseaux sont ignorées.
+
+**Gestionnaires.** `concession` (liste fermée des sociétés concessionnaires :
+ASF, APRR, SANEF, Cofiroute…), `etat` (DIR et anciennes DDE), `collectivite`
+(routes transférées aux régions AURA et Grand Est, Collectivité européenne
+d'Alsace, départements, métropoles, CCI), `autre` pour tout gestionnaire non
+reconnu (à classer lors d'une prochaine mise à jour). Une route relevée sur sa
+seule chaussée `G` est conservée.
+
+**Limites connues.**
+- Les itinéraires européens (E-roads) ne figurent pas dans cette source : non
+  disponibles pour l'instant.
+- Les autoroutes concédées en cours de construction ou récentes peuvent
+  manquer jusqu'au référentiel suivant.
+- Les lignes marquées supprimées dans le DBF ne sont pas détectées (le
+  lecteur shapefile ne l'expose pas) ; aucune n'a été observée dans le
+  millésime 2025.

@@ -36,6 +36,8 @@ export interface Layer {
   exportAllowed: boolean
   filters: LayerFilter[]
   style?: LayerStyle
+  /** Shown on the map while the layer is active. */
+  attribution?: string
   /** Public attributes shown on the detail sheet, in order. */
   attributes?: DisplayAttribute[]
 }

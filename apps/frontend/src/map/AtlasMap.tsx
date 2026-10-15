@@ -133,6 +133,7 @@ export function AtlasMap({ layers, catalog, focus, onLayerStatus, onSelect }: Pr
           Fond de carte indisponible : les couches restent consultables.
         </p>
       )}
+      <DataAttribution layers={layers} />
       {hover && catalog && (
         <Tooltip
           x={hover.x}
@@ -142,5 +143,24 @@ export function AtlasMap({ layers, catalog, focus, onLayerStatus, onSelect }: Pr
         />
       )}
     </section>
+  )
+}
+
+/**
+ * Sources of the active layers. Kept apart from MapLibre's attribution
+ * control, which does not drop a source's attribution when it is removed.
+ */
+function DataAttribution({ layers }: { layers: LayerRequest[] }) {
+  const lines = [...new Set(layers.map((r) => r.layer.attribution).filter((a): a is string => Boolean(a)))]
+  if (lines.length === 0) return null
+  return (
+    <ul
+      aria-label="Sources des données affichées"
+      className="pointer-events-none absolute right-2 bottom-9 z-10 max-w-[70%] rounded bg-slate-950/80 px-2 py-1 text-right text-[11px] text-slate-300"
+    >
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
   )
 }

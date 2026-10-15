@@ -1,6 +1,7 @@
 families:
   - { id: production, label: Production énergétique, color: "#f5a524" }
   - { id: ferroviaire, label: Réseau ferroviaire, color: "#a78bfa" }
+  - { id: routier, label: Réseau routier, color: "#38bdf8" }
   - { id: test, label: Test, color: "#888888" }
 layers:
   - id: production-installations
@@ -65,3 +66,26 @@ layers:
     renderMode: features
     minZoom: 7
     datasets: [sncf-gares]
+  - id: routes-nationales
+    family: routier
+    label: Autoroutes et routes nationales
+    geometryType: line
+    renderMode: tiles
+    minZoom: 5
+    datasets: [rrn-routes]
+    attribution: "© Ministère de la Transition écologique — Licence Ouverte"
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: autoroute, label: Autoroute }
+          - { value: nationale, label: Route nationale }
+      - attribute: gestionnaire_type
+        label: Gestionnaire
+        kind: enum
+        values:
+          - { value: concession, label: Société concessionnaire }
+          - { value: etat, label: État (DIR) }
+          - { value: collectivite, label: Collectivité }
+          - { value: autre, label: Autre }
