@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -30,7 +31,8 @@ const usage = `usage:
   worker schedule                    importe chaque source à échéance, en continu
   worker territoires                 charge régions, départements et communes
   worker import [--force] <dataset>  importe une source (--force : publie malgré une baisse de volume)
-  worker sources                     liste les sources disponibles`
+  worker sources                     liste les sources disponibles
+  worker healthcheck                 vérifie l'accès à la base (sonde du conteneur)`
 
 // tick is how often the scheduler looks for due sources.
 const tick = 10 * time.Minute
@@ -46,6 +48,9 @@ func main() {
 func run(args []string) error {
 	if len(args) == 0 {
 		return errors.New(usage)
+	}
+	if args[0] == "healthcheck" {
+		return healthcheck()
 	}
 	if args[0] == "sources" {
 		fmt.Println(strings.Join(sources.IDs(), "\n"))
@@ -90,6 +95,52 @@ func run(args []string) error {
 	}
 }
 
+// heartbeatFile is touched by the scheduler at every tick.
+var heartbeatFile = filepath.Join(os.TempDir(), "atlas-worker-heartbeat")
+
+// heartbeatMaxAge allows a tick plus slow imports (each download times out
+// after 10 minutes) before the scheduler is considered stuck.
+const heartbeatMaxAge = time.Hour
+
+// healthcheck: the database answers and, when the scheduler runs in this
+// container, it has been alive recently.
+func healthcheck() error {
+	dbURL := os.Getenv("ATLAS_DATABASE_URL")
+	if dbURL == "" {
+		return errors.New("ATLAS_DATABASE_URL is required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pool, err := database.Open(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		return err
+	}
+	st, err := os.Stat(heartbeatFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil // not a scheduler container (one-off command)
+	}
+	if err != nil {
+		return err
+	}
+	if age := time.Since(st.ModTime()); age > heartbeatMaxAge {
+		return fmt.Errorf("scheduler stuck: no heartbeat for %s", age.Round(time.Second))
+	}
+	return nil
+}
+
+func beat() {
+	now := time.Now()
+	if err := os.Chtimes(heartbeatFile, now, now); errors.Is(err, os.ErrNotExist) {
+		if f, err := os.Create(heartbeatFile); err == nil {
+			f.Close()
+		}
+	}
+}
+
 // schedule loads the territories if needed (sources are located with them),
 // then imports due sources every tick until the context ends.
 func schedule(ctx context.Context, pool *pgxpool.Pool) error {
@@ -98,6 +149,7 @@ func schedule(ctx context.Context, pool *pgxpool.Pool) error {
 	var nextTerritories time.Time
 	territoryDelay := tick
 	for {
+		beat()
 		var communes int
 		ready := false
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM communes`).Scan(&communes); err != nil {

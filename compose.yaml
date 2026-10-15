@@ -1,0 +1,163 @@
+# Production stack, deployed by Coolify from this repository (see docs/DEPLOYMENT.md).
+#
+# Only `frontend` is reachable, through Traefik and Authelia's forward-auth;
+# it relays /api to `api`. The API, the worker, the database and the backups
+# live on the internal network and publish no port.
+name: atlas
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-database-url: &database-url
+  ATLAS_DATABASE_URL: postgres://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:-atlas}?sslmode=disable
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    restart: unless-stopped
+    # The postgres entrypoint drops privileges itself; it needs these to do so.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-atlas}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    shm_size: 256mb
+    networks: [internal]
+
+  api:
+    <<: *hardening
+    build: { context: ., target: api }
+    environment:
+      <<: *database-url
+    tmpfs: [/tmp]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/app/api", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      internal:
+        # A name no other project uses: the frontend also sits on the shared
+        # proxy network, where a plain "api" could be another application.
+        aliases: [atlas-api]
+
+  # Imports each source when due; downloads go to /tmp.
+  worker:
+    <<: *hardening
+    build: { context: ., target: api }
+    entrypoint: ["/app/worker", "schedule"]
+    environment:
+      <<: *database-url
+    tmpfs: ["/tmp:size=1g"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      # Database reachable and scheduler alive (heartbeat in /tmp).
+      test: ["CMD", "/app/worker", "healthcheck"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    # The only service that reaches the Internet: it downloads the sources.
+    networks: [internal, outbound]
+
+  frontend:
+    <<: *hardening
+    build:
+      context: .
+      target: frontend
+      args:
+        VITE_BASEMAP_STYLE_URL: ${VITE_BASEMAP_STYLE_URL:-}
+    # nginx (uid 101) writes its generated config, pid and temp files here.
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx:uid=101,gid=101
+      - /etc/nginx/conf.d:uid=101,gid=101
+    environment:
+      ATLAS_API_UPSTREAM: http://atlas-api:8080
+      # Basemap hosts allowed by the CSP (add yours if VITE_BASEMAP_STYLE_URL points elsewhere).
+      ATLAS_CSP_MAP_HOSTS: ${ATLAS_CSP_MAP_HOSTS:-https://*.cartocdn.com https://data.geopf.fr}
+    # Started, not healthy: the SPA is served (and shows API errors) even
+    # while the API is still migrating.
+    depends_on:
+      api: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:-coolify}
+      - traefik.http.routers.atlas.rule=Host(`${ATLAS_DOMAIN:?}`)
+      - traefik.http.routers.atlas.entrypoints=https
+      - traefik.http.routers.atlas.tls=true
+      - traefik.http.routers.atlas.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      # Every request goes through Authelia first.
+      - traefik.http.routers.atlas.middlewares=${AUTHELIA_MIDDLEWARE:-authelia@docker}
+      - traefik.http.services.atlas.loadbalancer.server.port=8080
+      # Plain HTTP only redirects to HTTPS.
+      - traefik.http.routers.atlas-http.rule=Host(`${ATLAS_DOMAIN:?}`)
+      - traefik.http.routers.atlas-http.entrypoints=http
+      - traefik.http.routers.atlas-http.middlewares=atlas-https
+      - traefik.http.middlewares.atlas-https.redirectscheme.scheme=https
+    networks: [internal, proxy]
+
+  # Daily logical backup of the database, kept for BACKUP_KEEP_DAYS days.
+  backup:
+    # The scripts are built into the image: Coolify only ships the Compose
+    # file to the server, not the repository's other files.
+    build: { context: ., target: backup }
+    restart: unless-stopped
+    cap_drop: [ALL]
+    # To hand the backups volume to postgres, then drop to that user.
+    cap_add: [CHOWN, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-atlas}
+      PGUSER: ${POSTGRES_USER:?}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      # Healthy while a backup less than 2 days old exists (one is taken at start-up).
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'atlas-*.dump' -mtime -2 | head -1)\""]
+      interval: 1h
+      timeout: 10s
+      start_period: 5m
+    networks: [internal]
+
+volumes:
+  db-data:
+  backups:
+
+networks:
+  # No route to the outside: database, API, backups.
+  internal:
+    internal: true
+  # Egress for the worker's downloads.
+  outbound:
+  proxy:
+    name: ${PROXY_NETWORK:-coolify}
+    external: true

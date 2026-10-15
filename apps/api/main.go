@@ -4,10 +4,12 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,6 +22,10 @@ import (
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	// Container healthcheck: the image has no shell or curl.
+	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck())
+	}
 	if err := run(); err != nil {
 		slog.Error("api stopped", "error", err)
 		os.Exit(1)
@@ -92,6 +98,26 @@ func migrateWithRetry(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 		delay = min(delay*2, 10*time.Second)
 	}
+}
+
+// healthcheck asks the running API for its health; 0 when it answers 200.
+func healthcheck() int {
+	addr := envOr("ATLAS_HTTP_ADDR", ":8080")
+	if strings.HasPrefix(addr, ":") {
+		addr = "127.0.0.1" + addr
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	res, err := client.Get("http://" + addr + "/api/health")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		fmt.Fprintln(os.Stderr, "health:", res.Status)
+		return 1
+	}
+	return 0
 }
 
 func envOr(key, fallback string) string {

@@ -37,6 +37,11 @@ docker compose -f compose.dev.yaml exec api /app/worker import --force <source> 
 Les sources, leurs licences et leurs limites sont décrites dans
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 
+## Production
+
+`compose.yaml` décrit la pile de production (Coolify, Traefik, Authelia,
+sauvegardes quotidiennes) : voir [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## Développer
 
 | Partie   | Emplacement      | Commandes                                                    |

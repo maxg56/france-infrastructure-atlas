@@ -23,6 +23,11 @@ EXPOSE 8080
 USER nonroot:nonroot
 ENTRYPOINT ["/app/api"]
 
+# ---- Backups (pg_dump / pg_restore with the scripts) -------------------------
+FROM postgis/postgis:17-3.5-alpine AS backup
+COPY scripts/backup-loop.sh scripts/restore.sh /scripts/
+ENTRYPOINT ["/bin/sh", "-c", "chown postgres:postgres /backups && exec gosu postgres /bin/sh /scripts/backup-loop.sh"]
+
 # ---- Frontend ---------------------------------------------------------------
 FROM node:22-alpine AS frontend-build
 WORKDIR /src
@@ -36,5 +41,7 @@ RUN pnpm build
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS frontend
 COPY configs/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=frontend-build /src/dist /usr/share/nginx/html
-ENV ATLAS_API_UPSTREAM=http://api:8080
+ENV ATLAS_API_UPSTREAM=http://api:8080 \
+    ATLAS_DNS_RESOLVER=127.0.0.11 \
+    ATLAS_CSP_MAP_HOSTS="https://*.cartocdn.com https://data.geopf.fr"
 EXPOSE 8080

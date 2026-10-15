@@ -52,7 +52,29 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [api, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target api .
-      - run: docker build --target frontend .
+      - run: docker build --target ${{ matrix.target }} -t atlas-${{ matrix.target }}:ci .
+      - name: Analyse de l'image (vulnérabilités critiques corrigeables)
+        # Pinned by commit (v0.36.0): action tags can be moved.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: atlas-${{ matrix.target }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Le Compose de production est valide et ne publie aucun port
+        run: |
+          export POSTGRES_USER=ci POSTGRES_PASSWORD=ci ATLAS_DOMAIN=atlas.example
+          docker compose -f compose.yaml config -q
+          published=$(docker compose -f compose.yaml config --format json | jq '[.services[] | select(.ports != null)] | length')
+          test "$published" = 0
