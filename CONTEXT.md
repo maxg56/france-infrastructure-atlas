@@ -24,6 +24,10 @@ vulnérabilité, aucune donnée non publique.
   compteurs, erreurs, durée.
 - **Territoire** — région, département ou commune (référentiel IGN).
 
+## Décisions
+
+Les décisions structurantes sont consignées dans [`docs/adr/`](docs/adr/).
+
 ## Garde-fous
 
 - Statut de licence `approved` obligatoire pour publier un Dataset.
@@ -31,3 +35,5 @@ vulnérabilité, aucune donnée non publique.
   stocké ni servi.
 - Une erreur d'import conserve la dernière version publiée ; la publication
   d'une nouvelle version est atomique.
+- Une donnée dont l'exploitant a restreint la diffusion (tracés des lignes
+  RTE, postes électriques) n'est pas reconstituée depuis d'autres sources.

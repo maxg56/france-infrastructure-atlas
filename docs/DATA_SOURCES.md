@@ -153,3 +153,13 @@ seule chaussée `G` est conservée.
 - Les lignes marquées supprimées dans le DBF ne sont pas détectées (le
   lecteur shapefile ne l'expose pas) ; aucune n'a été observée dans le
   millésime 2025.
+
+## Lignes du réseau de transport d'électricité — RTE (non utilisé)
+
+Jeux examinés : `lignes-aeriennes-rte-nv`, `lignes-souterraines-rte-nv`
+(ODRE, Licence Ouverte, juin 2026). **Aucune géométrie** n'y est publiée :
+RTE a restreint l'accès aux données GPS de ses infrastructures pour des
+raisons de sécurité publique. Conformément au PRD, l'atlas n'affiche pas ces
+tracés et n'en reconstitue pas depuis d'autres sources (anciens exports,
+OpenStreetMap) ; les jeux de postes électriques ne sont pas utilisés.
+Voir [ADR 0001](adr/0001-pas-de-trace-des-lignes-rte.md).
