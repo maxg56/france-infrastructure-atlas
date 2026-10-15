@@ -1,0 +1,10 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: point
+    renderMode: tiles
+    filters:
+      - { attribute: name, label: Nom, kind: enum, values: [{ value: x, label: X }] }

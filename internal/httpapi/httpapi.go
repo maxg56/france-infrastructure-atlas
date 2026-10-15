@@ -17,16 +17,25 @@ import (
 type Deps struct {
 	DB      *pgxpool.Pool
 	Catalog *catalog.Catalog
+	// VersionTTL is how long tile ETags may lag behind a new import (default 5s).
+	VersionTTL time.Duration
+
+	versions *versionCache
 }
 
 // New returns the API handler.
 func New(d Deps) http.Handler {
+	if d.VersionTTL == 0 {
+		d.VersionTTL = 5 * time.Second
+	}
+	d.versions = newVersionCache(d.VersionTTL)
 	mux := http.NewServeMux()
 	get(mux, "/api/health", d.health)
 	get(mux, "/api/v1/layers", d.layers)
 	get(mux, "/api/v1/infrastructures", d.infrastructures)
 	get(mux, "/api/v1/infrastructures/{id}", d.infrastructure)
 	get(mux, "/api/v1/datasets", d.datasets)
+	get(mux, "/api/v1/tiles/{layer}/{z}/{x}/{y}", d.tile)
 	get(mux, "/api/v1/regions", d.regions)
 	get(mux, "/api/v1/search", d.search)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

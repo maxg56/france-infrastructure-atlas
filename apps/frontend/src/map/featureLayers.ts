@@ -2,9 +2,11 @@ import type { Feature } from 'geojson'
 import type {
   ExpressionSpecification,
   GeoJSONSource,
+  LayerSpecification,
   MapLayerMouseEvent,
   MapMouseEvent,
   Map as MapLibreMap,
+  VectorTileSource,
 } from 'maplibre-gl'
 import { fetchInfrastructuresInView, type QueryParams } from '../api/client'
 import type { Family, Layer } from '../api/types'
@@ -12,6 +14,8 @@ import type { LayerStatus } from '../layers/status'
 import { type BBox, type LoadedArea, padBBox, shouldFetch } from './viewport'
 
 const LABEL_FONT = ['Montserrat Medium', 'Open Sans Bold', 'Noto Sans Regular']
+/** Tiles are generated up to this zoom; MapLibre overzooms beyond. */
+const TILE_MAX_ZOOM = 14
 
 export const sourceId = (layer: Layer) => `layer:${layer.id}`
 
@@ -24,19 +28,6 @@ export interface LayerEvents {
   onSelect: (features: { id: string; name: string }[]) => void
 }
 
-interface Active {
-  layer: Layer
-  /** Pointer handlers, kept to unregister them. */
-  handlers: [type: 'mousemove' | 'mouseleave' | 'click', layerId: string, fn: (e: MapLayerMouseEvent) => void][]
-  params: QueryParams
-  /** Stable serialization of params, to detect filter changes. */
-  paramsKey: string
-  color: string
-  loaded?: LoadedArea
-  features: Feature[]
-  controller?: AbortController
-}
-
 /** A layer to display, with the filters to apply to it. */
 export interface LayerRequest {
   layer: Layer
@@ -46,7 +37,44 @@ export interface LayerRequest {
   filter: ExpressionSpecification | null
 }
 
+type Handler = [type: 'mousemove' | 'mouseleave' | 'click', layerId: string, fn: (e: MapLayerMouseEvent) => void]
+
+interface Active {
+  layer: Layer
+  color: string
+  params: QueryParams
+  /** Stable serialization of params, to detect filter changes. */
+  paramsKey: string
+  filter: ExpressionSpecification | null
+  /** Pointer handlers, kept to unregister them. */
+  handlers: Handler[]
+  // features mode
+  loaded?: LoadedArea
+  features: Feature[]
+  controller?: AbortController
+}
+
 const UNCLUSTERED: ExpressionSpecification = ['!', ['has', 'point_count']]
+
+const keyOf = (params: QueryParams) =>
+  JSON.stringify(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)))
+
+/** Non-attribute parameters (territory): changing them invalidates loaded data. */
+const baseKeyOf = (params: QueryParams) =>
+  keyOf(Object.fromEntries(Object.entries(params).filter(([k]) => !k.startsWith('attr.'))))
+
+/** Feature colour: by value of the catalog's colorBy attribute, else the family colour. */
+function colorExpression(layer: Layer, familyColor: string): ExpressionSpecification | string {
+  const colorBy = layer.style?.colorBy
+  if (!colorBy || colorBy.colors.length === 0) return familyColor
+  // The spread "label, output" pairs are beyond what the expression type can describe.
+  return [
+    'match',
+    ['get', colorBy.attribute],
+    ...colorBy.colors.flatMap((c) => [c.value, c.color]),
+    familyColor,
+  ] as unknown as ExpressionSpecification
+}
 
 /** Circle radius: area proportional to the attribute (radius ∝ √value). */
 function pointRadius(layer: Layer): ExpressionSpecification | number {
@@ -65,43 +93,76 @@ function pointRadius(layer: Layer): ExpressionSpecification | number {
 
 /** Whether the feature's extent intersects the box. */
 function inBounds(f: Feature, [w, s, e, n]: BBox): boolean {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
   const visit = (c: unknown): void => {
     if (Array.isArray(c) && typeof c[0] === 'number') {
       const [x, y] = c as [number, number]
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x)
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y)
+      minX = Math.min(minX, x)
+      maxX = Math.max(maxX, x)
+      minY = Math.min(minY, y)
+      maxY = Math.max(maxY, y)
     } else if (Array.isArray(c)) {
       c.forEach(visit)
     }
   }
-  if (f.geometry.type === 'GeometryCollection') f.geometry.geometries.forEach((g) => visit('coordinates' in g ? g.coordinates : []))
-  else visit(f.geometry.coordinates)
+  if (f.geometry.type === 'GeometryCollection') {
+    f.geometry.geometries.forEach((g) => visit('coordinates' in g ? g.coordinates : []))
+  } else {
+    visit(f.geometry.coordinates)
+  }
   return minX <= e && maxX >= w && minY <= n && maxY >= s
 }
 
-/** Non-attribute parameters (territory): changing them invalidates loaded data. */
-const baseKeyOf = (params: QueryParams) =>
-  keyOf(Object.fromEntries(Object.entries(params).filter(([k]) => !k.startsWith('attr.'))))
+function tileURL(layer: Layer, params: QueryParams): string {
+  const query = new URLSearchParams(params).toString()
+  return `${window.location.origin}/api/v1/tiles/${encodeURIComponent(layer.id)}/{z}/{x}/{y}${query ? `?${query}` : ''}`
+}
 
-const keyOf = (params: QueryParams) =>
-  JSON.stringify(Object.entries(params).sort(([a], [b]) => a.localeCompare(b)))
+/** Map layer ids drawn for a catalog layer. */
+function drawnLayers(layer: Layer): { id: string; interactive: boolean }[] {
+  const id = sourceId(layer)
+  if (layer.renderMode === 'features' && layer.geometryType === 'point') {
+    return [
+      { id: `${id}:clusters`, interactive: false },
+      { id: `${id}:cluster-count`, interactive: false },
+      { id: `${id}:points`, interactive: true },
+    ]
+  }
+  if (layer.geometryType === 'polygon') {
+    return [
+      { id: `${id}:fill`, interactive: true },
+      { id: `${id}:outline`, interactive: false },
+    ]
+  }
+  return [{ id: `${id}:${layer.geometryType === 'line' ? 'lines' : 'points'}`, interactive: true }]
+}
 
 /**
- * Keeps the map's GeoJSON sources in sync with the active `features` layers:
- * adds and removes them, and loads each one for the visible area only,
- * cancelling stale requests and reusing complete loads that still cover the view.
+ * Keeps the map's sources and layers in sync with the active catalog layers.
+ * `features` layers are GeoJSON loaded for the visible area only (stale
+ * requests cancelled, complete loads reused, points clustered); `tiles` layers
+ * are vector tiles whose URL follows the filters.
  */
 export class FeatureLayerManager {
   private readonly active = new Map<string, Active>()
   private readonly onMoveEnd = () => this.refreshAll()
+  private readonly onSourceData = (e: { sourceId?: string }) => this.tileStatus(e.sourceId)
+  private readonly onError = (e: { sourceId?: string; error?: { message: string } }) => {
+    const entry = [...this.active.values()].find((a) => sourceId(a.layer) === e.sourceId)
+    if (entry?.layer.renderMode === 'tiles') {
+      this.events.onStatus(entry.layer.id, { kind: 'error', message: e.error?.message ?? 'tuiles indisponibles' })
+    }
+  }
   /**
-   * One click handler for all layers, so points of different layers stacked at
-   * the same place are all offered.
+   * One click handler for all layers, so features of different layers stacked
+   * at the same place are all offered.
    */
   private readonly onClick = (e: MapMouseEvent) => {
     const layers = [...this.active.values()]
-      .map((entry) => `${sourceId(entry.layer)}:points`)
+      .flatMap((entry) => drawnLayers(entry.layer).filter((d) => d.interactive).map((d) => d.id))
       .filter((id) => this.map.getLayer(id))
     if (layers.length === 0) return
     const seen = new Set<string>()
@@ -115,15 +176,14 @@ export class FeatureLayerManager {
     if (picked.length > 0) this.events.onSelect(picked.sort((a, b) => a.name.localeCompare(b.name, 'fr')))
   }
 
-  private readonly onStatus: LayerEvents['onStatus']
-
   constructor(
     private readonly map: MapLibreMap,
     private readonly events: LayerEvents,
   ) {
-    this.onStatus = events.onStatus
     map.on('moveend', this.onMoveEnd)
     map.on('click', this.onClick)
+    map.on('sourcedata', this.onSourceData)
+    map.on('error', this.onError)
   }
 
   /**
@@ -131,9 +191,7 @@ export class FeatureLayerManager {
    * filters keep their data; a filter change reloads the layer.
    */
   sync(requests: LayerRequest[], families: Family[]): void {
-    const wanted = new Map(
-      requests.filter((r) => r.layer.renderMode === 'features').map((r) => [r.layer.id, r]),
-    )
+    const wanted = new Map(requests.map((r) => [r.layer.id, r]))
     for (const [id, entry] of this.active) {
       if (!wanted.has(id)) this.remove(entry)
     }
@@ -141,7 +199,7 @@ export class FeatureLayerManager {
       const entry = this.active.get(layer.id)
       if (!entry) {
         const color = families.find((f) => f.id === layer.family)?.color ?? '#94a3b8'
-        this.add(layer, params, filter, color)
+        this.add({ layer, color, params, paramsKey: keyOf(params), filter, handlers: [], features: [] })
         continue
       }
       if (entry.paramsKey === keyOf(params)) continue
@@ -149,14 +207,21 @@ export class FeatureLayerManager {
       const sameBase = baseKeyOf(entry.params) === baseKeyOf(params)
       entry.params = params
       entry.paramsKey = keyOf(params)
-      delete entry.loaded
-      if (!sameBase) {
-        // Another territory: never show data from the previous one, even if the reload fails.
-        entry.features = []
+      entry.filter = filter
+      if (layer.renderMode === 'tiles') {
+        // Filter what is drawn at once, and reload tiles with the new filters.
+        for (const d of drawnLayers(layer)) if (this.map.getLayer(d.id)) this.map.setFilter(d.id, filter)
+        this.map.getSource<VectorTileSource>(sourceId(layer))?.setTiles([tileURL(layer, params)])
+        // Loading until the reloaded tiles arrive (reported by sourcedata).
+        if (this.map.getZoom() >= layer.minZoom) this.events.onStatus(layer.id, { kind: 'loading' })
+        continue
       }
+      delete entry.loaded
+      // Another territory: never show data from the previous one, even if the reload fails.
+      if (!sameBase) entry.features = []
       // Attribute filters apply at once to what is loaded (clusters included),
       // while the server reloads.
-      this.setSource(entry, filter)
+      this.setSource(entry)
       this.refresh(entry)
     }
   }
@@ -164,17 +229,17 @@ export class FeatureLayerManager {
   destroy(): void {
     this.map.off('moveend', this.onMoveEnd)
     this.map.off('click', this.onClick)
+    this.map.off('sourcedata', this.onSourceData)
+    this.map.off('error', this.onError)
     for (const entry of this.active.values()) entry.controller?.abort()
     this.active.clear()
   }
 
-  private add(layer: Layer, params: QueryParams, filter: ExpressionSpecification | null, color: string): Active {
-    const entry: Active = { layer, params, paramsKey: keyOf(params), color, features: [], handlers: [] }
-    this.active.set(layer.id, entry)
-    this.setSource(entry, filter)
+  private add(entry: Active): void {
+    this.active.set(entry.layer.id, entry)
+    this.setSource(entry)
     this.listen(entry)
     this.refresh(entry)
-    return entry
   }
 
   /**
@@ -182,114 +247,184 @@ export class FeatureLayerManager {
    * before clustering, so cluster counts follow the filter too, but its filter
    * can only be set at creation.
    */
-  private setSource(entry: Active, filter: ExpressionSpecification | null): void {
-    const { layer, color } = entry
+  private setSource(entry: Active): void {
+    const { layer, filter } = entry
     const id = sourceId(layer)
     this.removeFromMap(layer)
     // Removed layers emit no mouseleave: clear any hover they had.
     this.map.getCanvas().style.cursor = ''
     this.events.onHover(null)
-    this.map.addSource(id, {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: entry.features },
-      cluster: true,
-      clusterRadius: 40,
-      clusterMaxZoom: 12,
-      ...(filter ? { filter } : {}),
-    })
-    const zoomRange = { minzoom: layer.minZoom, maxzoom: layer.maxZoom }
-    this.map.addLayer({
-      id: `${id}:clusters`,
-      type: 'circle',
+
+    if (layer.renderMode === 'tiles') {
+      this.map.addSource(id, {
+        type: 'vector',
+        tiles: [tileURL(layer, entry.params)],
+        minzoom: Math.floor(layer.minZoom),
+        maxzoom: TILE_MAX_ZOOM,
+      })
+    } else {
+      this.map.addSource(id, {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: entry.features },
+        ...(layer.geometryType === 'point' ? { cluster: true, clusterRadius: 40, clusterMaxZoom: 12 } : {}),
+        ...(filter ? { filter } : {}),
+      })
+    }
+    for (const spec of this.layerSpecs(entry)) this.map.addLayer(spec)
+  }
+
+  private layerSpecs(entry: Active): LayerSpecification[] {
+    const { layer } = entry
+    const id = sourceId(layer)
+    const color = colorExpression(layer, entry.color)
+    const common = {
       source: id,
-      filter: ['has', 'point_count'],
-      ...zoomRange,
-      paint: {
-        'circle-color': color,
-        'circle-opacity': 0.85,
-        'circle-stroke-color': '#0f172a',
-        'circle-stroke-width': 1.5,
-        'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 24],
+      minzoom: layer.minZoom,
+      maxzoom: layer.maxZoom,
+      ...(layer.renderMode === 'tiles' ? { 'source-layer': layer.id } : {}),
+    }
+    // Vector tile layers filter on the map; GeoJSON sources filter themselves.
+    const tileFilter = layer.renderMode === 'tiles' && entry.filter ? { filter: entry.filter } : {}
+
+    if (layer.renderMode === 'features' && layer.geometryType === 'point') {
+      const specs: LayerSpecification[] = [
+        {
+          ...common,
+          id: `${id}:clusters`,
+          type: 'circle',
+          filter: ['has', 'point_count'],
+          paint: {
+            'circle-color': entry.color,
+            'circle-opacity': 0.85,
+            'circle-stroke-color': '#0f172a',
+            'circle-stroke-width': 1.5,
+            'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 50, 24],
+          },
+        },
+      ]
+      // Labels need the style's glyphs (absent from the fallback style).
+      if (this.map.getStyle().glyphs) {
+        specs.push({
+          ...common,
+          id: `${id}:cluster-count`,
+          type: 'symbol',
+          filter: ['has', 'point_count'],
+          layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': LABEL_FONT, 'text-size': 12 },
+          paint: { 'text-color': '#0f172a' },
+        })
+      }
+      specs.push({
+        ...common,
+        id: `${id}:points`,
+        type: 'circle',
+        filter: UNCLUSTERED,
+        paint: {
+          'circle-color': color,
+          'circle-opacity': 0.9,
+          'circle-radius': pointRadius(layer),
+          'circle-stroke-color': '#0f172a',
+          'circle-stroke-width': 1.5,
+        },
+      })
+      return specs
+    }
+    if (layer.geometryType === 'line') {
+      return [
+        {
+          ...common,
+          ...tileFilter,
+          id: `${id}:lines`,
+          type: 'line',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': color,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1, 10, 2.5, 14, 4],
+          },
+        },
+      ]
+    }
+    if (layer.geometryType === 'polygon') {
+      return [
+        { ...common, ...tileFilter, id: `${id}:fill`, type: 'fill', paint: { 'fill-color': color, 'fill-opacity': 0.25 } },
+        { ...common, ...tileFilter, id: `${id}:outline`, type: 'line', paint: { 'line-color': color, 'line-width': 1 } },
+      ]
+    }
+    return [
+      {
+        ...common,
+        ...tileFilter,
+        id: `${id}:points`,
+        type: 'circle',
+        paint: {
+          'circle-color': color,
+          'circle-radius': pointRadius(layer),
+          'circle-stroke-color': '#0f172a',
+          'circle-stroke-width': 1.5,
+        },
       },
-    })
-    // Labels need the style's glyphs (absent from the fallback style).
-    if (this.map.getStyle().glyphs) this.map.addLayer({
-      id: `${id}:cluster-count`,
-      type: 'symbol',
-      source: id,
-      filter: ['has', 'point_count'],
-      ...zoomRange,
-      layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': LABEL_FONT, 'text-size': 12 },
-      paint: { 'text-color': '#0f172a' },
-    })
-    this.map.addLayer({
-      id: `${id}:points`,
-      type: 'circle',
-      source: id,
-      filter: UNCLUSTERED,
-      ...zoomRange,
-      paint: {
-        'circle-color': color,
-        'circle-opacity': 0.9,
-        'circle-radius': pointRadius(layer),
-        'circle-stroke-color': '#0f172a',
-        'circle-stroke-width': 1.5,
-      },
-    })
+    ]
   }
 
   /**
-   * Hover and click on points; click on a cluster zooms into it. Handlers bound
-   * to a layer id survive the layer being recreated by setSource.
+   * Hover on interactive layers; click on a cluster zooms into it. Handlers
+   * bound to a layer id survive the layer being recreated by setSource.
    */
   private listen(entry: Active): void {
-    const id = sourceId(entry.layer)
-    const points = `${id}:points`
-    const clusters = `${id}:clusters`
     const canvas = this.map.getCanvas()
-    entry.handlers = [
-      [
-        'mousemove',
-        points,
-        (e) => {
-          const f = e.features?.[0]
-          if (!f) return
-          canvas.style.cursor = 'pointer'
-          this.events.onHover({ layer: entry.layer, properties: f.properties, x: e.point.x, y: e.point.y })
-        },
-      ],
-      [
-        'mouseleave',
-        points,
-        () => {
-          canvas.style.cursor = ''
-          this.events.onHover(null)
-        },
-      ],
-      ['mousemove', clusters, () => (canvas.style.cursor = 'pointer')],
-      ['mouseleave', clusters, () => (canvas.style.cursor = '')],
-      [
-        'click',
-        clusters,
-        (e) => {
-          const f = e.features?.[0]
-          const clusterId = f?.properties.cluster_id
-          if (!f || typeof clusterId !== 'number' || f.geometry.type !== 'Point') return
-          const center = f.geometry.coordinates as [number, number]
-          void this.map
-            .getSource<GeoJSONSource>(id)
-            ?.getClusterExpansionZoom(clusterId)
-            .then((zoom) => this.map.easeTo({ center, zoom }))
-        },
-      ],
-    ]
-    for (const [type, layerId, fn] of entry.handlers) this.map.on(type, layerId, fn)
+    const handlers: Handler[] = []
+    for (const { id, interactive } of drawnLayers(entry.layer)) {
+      if (!interactive) continue
+      handlers.push(
+        [
+          'mousemove',
+          id,
+          (e) => {
+            const f = e.features?.[0]
+            if (!f) return
+            canvas.style.cursor = 'pointer'
+            this.events.onHover({ layer: entry.layer, properties: f.properties, x: e.point.x, y: e.point.y })
+          },
+        ],
+        [
+          'mouseleave',
+          id,
+          () => {
+            canvas.style.cursor = ''
+            this.events.onHover(null)
+          },
+        ],
+      )
+    }
+    if (entry.layer.renderMode === 'features' && entry.layer.geometryType === 'point') {
+      const id = sourceId(entry.layer)
+      const clusters = `${id}:clusters`
+      handlers.push(
+        ['mousemove', clusters, () => (canvas.style.cursor = 'pointer')],
+        ['mouseleave', clusters, () => (canvas.style.cursor = '')],
+        [
+          'click',
+          clusters,
+          (e) => {
+            const f = e.features?.[0]
+            const clusterId = f?.properties.cluster_id
+            if (!f || typeof clusterId !== 'number' || f.geometry.type !== 'Point') return
+            const center = f.geometry.coordinates as [number, number]
+            void this.map
+              .getSource<GeoJSONSource>(id)
+              ?.getClusterExpansionZoom(clusterId)
+              .then((zoom) => this.map.easeTo({ center, zoom }))
+          },
+        ],
+      )
+    }
+    entry.handlers = handlers
+    for (const [type, layerId, fn] of handlers) this.map.on(type, layerId, fn)
   }
 
   private removeFromMap(layer: Layer): void {
     const id = sourceId(layer)
-    for (const suffix of ['points', 'cluster-count', 'clusters']) {
-      if (this.map.getLayer(`${id}:${suffix}`)) this.map.removeLayer(`${id}:${suffix}`)
+    for (const { id: layerId } of [...drawnLayers(layer)].reverse()) {
+      if (this.map.getLayer(layerId)) this.map.removeLayer(layerId)
     }
     if (this.map.getSource(id)) this.map.removeSource(id)
   }
@@ -300,11 +435,18 @@ export class FeatureLayerManager {
     this.events.onHover(null)
     this.removeFromMap(entry.layer)
     this.active.delete(entry.layer.id)
-    this.onStatus(entry.layer.id, undefined)
+    this.events.onStatus(entry.layer.id, undefined)
   }
 
   private refreshAll(): void {
     for (const entry of this.active.values()) this.refresh(entry)
+  }
+
+  /** Reports a tile layer as loaded once MapLibre has its visible tiles. */
+  private tileStatus(source: string | undefined): void {
+    const entry = [...this.active.values()].find((a) => sourceId(a.layer) === source)
+    if (!entry || entry.layer.renderMode !== 'tiles' || this.map.getZoom() < entry.layer.minZoom) return
+    if (source && this.map.isSourceLoaded(source)) this.events.onStatus(entry.layer.id, { kind: 'ready', complete: true })
   }
 
   private refresh(entry: Active): void {
@@ -314,9 +456,18 @@ export class FeatureLayerManager {
     const { layer } = entry
     if (this.map.getZoom() < layer.minZoom) {
       entry.controller?.abort()
-      this.onStatus(layer.id, { kind: 'zoom', minZoom: layer.minZoom })
+      this.events.onStatus(layer.id, { kind: 'zoom', minZoom: layer.minZoom })
       return
     }
+    if (layer.renderMode === 'tiles') {
+      const id = sourceId(layer)
+      this.events.onStatus(
+        layer.id,
+        this.map.getSource(id) && this.map.isSourceLoaded(id) ? { kind: 'ready', complete: true } : { kind: 'loading' },
+      )
+      return
+    }
+
     const b = this.map.getBounds()
     const view: BBox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
     const zoom = this.map.getZoom()
@@ -324,7 +475,7 @@ export class FeatureLayerManager {
       // A request still in flight targets a view we have left: drop it, or its
       // late answer would replace the data that covers this one.
       entry.controller?.abort()
-      this.onStatus(layer.id, {
+      this.events.onStatus(layer.id, {
         kind: 'ready',
         complete: entry.loaded?.complete ?? true,
         inView: entry.features.filter((f) => inBounds(f, view)).length,
@@ -336,19 +487,18 @@ export class FeatureLayerManager {
     const controller = new AbortController()
     entry.controller = controller
     const bbox = padBBox(view, 0.5)
-    this.onStatus(layer.id, { kind: 'loading' })
+    this.events.onStatus(layer.id, { kind: 'loading' })
 
     fetchInfrastructuresInView(layer.id, bbox, entry.params, controller.signal)
       .then(({ features: loaded, complete }) => {
         if (controller.signal.aborted) return
         // MapLibre drops non-integer feature ids: copy the id into the
-        // properties, where promoteId and the click handler find it.
+        // properties, where the click handler finds it.
         const features = loaded.map((f) => ({ ...f, properties: { ...f.properties, id: f.id } }))
-        const source = this.map.getSource<GeoJSONSource>(sourceId(layer))
-        source?.setData({ type: 'FeatureCollection', features })
+        this.map.getSource<GeoJSONSource>(sourceId(layer))?.setData({ type: 'FeatureCollection', features })
         entry.loaded = { bbox, complete, zoom }
         entry.features = features
-        this.onStatus(layer.id, {
+        this.events.onStatus(layer.id, {
           kind: 'ready',
           complete,
           inView: features.filter((f) => inBounds(f, view)).length,
@@ -356,7 +506,7 @@ export class FeatureLayerManager {
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
-        this.onStatus(layer.id, {
+        this.events.onStatus(layer.id, {
           kind: 'error',
           message: err instanceof Error ? err.message : String(err),
         })

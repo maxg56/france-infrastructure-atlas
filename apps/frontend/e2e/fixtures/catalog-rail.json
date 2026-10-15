@@ -1,0 +1,101 @@
+{
+ "families": [
+  {
+   "id": "ferroviaire",
+   "label": "Réseau ferroviaire",
+   "color": "#a78bfa"
+  }
+ ],
+ "layers": [
+  {
+   "id": "rail-lignes",
+   "family": "ferroviaire",
+   "label": "Lignes ferroviaires",
+   "geometryType": "line",
+   "renderMode": "tiles",
+   "minZoom": 5,
+   "maxZoom": 24,
+   "datasets": [
+    "sncf-lignes"
+   ],
+   "exportAllowed": true,
+   "filters": [
+    {
+     "attribute": "subcategory",
+     "label": "Type de ligne",
+     "kind": "enum",
+     "values": [
+      {
+       "value": "lgv",
+       "label": "Ligne à grande vitesse"
+      },
+      {
+       "value": "classique",
+       "label": "Ligne classique"
+      }
+     ]
+    },
+    {
+     "attribute": "electrification",
+     "label": "Électrification",
+     "kind": "enum",
+     "values": [
+      {
+       "value": "25kv-ac",
+       "label": "25 kV alternatif"
+      },
+      {
+       "value": "1-5kv-dc",
+       "label": "1,5 kV continu"
+      },
+      {
+       "value": "aucune",
+       "label": "Non électrifiée"
+      }
+     ]
+    },
+    {
+     "attribute": "statut",
+     "label": "Statut d'exploitation",
+     "kind": "enum",
+     "values": [
+      {
+       "value": "exploitee",
+       "label": "Exploitée"
+      },
+      {
+       "value": "fermee",
+       "label": "Fermée"
+      }
+     ]
+    }
+   ],
+   "style": {
+    "colorBy": {
+     "attribute": "electrification",
+     "colors": [
+      {
+       "value": "25kv-ac",
+       "color": "#a78bfa"
+      },
+      {
+       "value": "1-5kv-dc",
+       "color": "#e9d5ff"
+      },
+      {
+       "value": "aucune",
+       "color": "#64748b"
+      }
+     ]
+    }
+   },
+   "attributes": [
+    {
+     "attribute": "code_ligne",
+     "label": "Code ligne",
+     "kind": "text"
+    }
+   ]
+  }
+ ]
+}

@@ -43,6 +43,8 @@ export interface Layer {
 export interface LayerStyle {
   /** Point symbol area proportional to a numeric attribute, from 0 to max. */
   sizeBy?: { attribute: string; max: number }
+  /** Colour by value of an enum filter attribute; others use the family colour. */
+  colorBy?: { attribute: string; colors: { value: string; color: string }[] }
 }
 
 export interface Catalog {

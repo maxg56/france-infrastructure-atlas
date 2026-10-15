@@ -11,6 +11,9 @@ families:
   - id: production
     label: Production énergétique
     color: "#f5a524"
+  - id: ferroviaire
+    label: Réseau ferroviaire
+    color: "#a78bfa"
 
 layers:
   - id: production-installations
@@ -50,3 +53,74 @@ layers:
       - { attribute: statut, label: Statut d'exploitation }
       - { attribute: date_mise_en_service, label: Mise en service, kind: date }
       - { attribute: nb_groupes, label: Nombre de groupes, kind: number }
+
+  - id: rail-lignes
+    family: ferroviaire
+    label: Lignes ferroviaires (RFN)
+    geometryType: line
+    # ~1 600 tronçons sur toute la France : servis en tuiles vectorielles.
+    renderMode: tiles
+    minZoom: 5
+    datasets: [sncf-lignes]
+    exportAllowed: true
+    style:
+      colorBy:
+        attribute: electrification
+        colors:
+          - { value: 25kv-ac, color: "#a78bfa" }
+          - { value: 1-5kv-dc, color: "#e9d5ff" }
+          - { value: autre, color: "#d946ef" }
+          - { value: aucune, color: "#64748b" }
+    filters:
+      - attribute: subcategory
+        label: Type de ligne
+        kind: enum
+        values:
+          - { value: lgv, label: Ligne à grande vitesse }
+          - { value: classique, label: Ligne classique }
+          - { value: voie-etroite, label: Voie étroite }
+      - attribute: electrification
+        label: Électrification
+        kind: enum
+        values:
+          - { value: 25kv-ac, label: 25 kV alternatif }
+          - { value: 1-5kv-dc, label: "1,5 kV continu" }
+          - { value: autre, label: Autre tension }
+          - { value: aucune, label: Non électrifiée }
+      - attribute: statut
+        label: Statut d'exploitation
+        kind: enum
+        values:
+          - { value: exploitee, label: Exploitée }
+          - { value: neutralisee, label: Neutralisée }
+          - { value: fermee, label: Fermée ou retranchée }
+          - { value: declassee, label: Déclassée }
+          - { value: transferee, label: Transférée en voie de service }
+          - { value: travaux, label: En travaux }
+    attributes:
+      - { attribute: code_ligne, label: Code ligne }
+      - { attribute: statut_detail, label: Statut }
+      - { attribute: courant, label: Électrification }
+      - { attribute: voies, label: Voies }
+      - { attribute: vitesse_max_kmh, label: Vitesse maximale nominale, kind: number, unit: km/h }
+      - { attribute: longueur_km, label: Longueur du tronçon, kind: number, unit: km }
+
+  - id: rail-gares
+    family: ferroviaire
+    label: Gares de voyageurs
+    geometryType: point
+    renderMode: features
+    minZoom: 7
+    datasets: [sncf-gares]
+    exportAllowed: true
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: gare-nationale, label: Nationale (A) }
+          - { value: gare-regionale, label: Régionale (B) }
+          - { value: gare-locale, label: Locale (C) }
+    attributes:
+      - { attribute: trigramme, label: Trigramme }
+      - { attribute: code_uic, label: Code UIC }

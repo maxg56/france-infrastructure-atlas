@@ -2,8 +2,8 @@
 export type LayerStatus =
   | { kind: 'zoom'; minZoom: number }
   | { kind: 'loading' }
-  /** inView: loaded features inside the visible area. */
-  | { kind: 'ready'; complete: boolean; inView: number }
+  /** inView: loaded features inside the visible area (features layers only). */
+  | { kind: 'ready'; complete: boolean; inView?: number }
   | { kind: 'error'; message: string }
 
 export type LayerStatuses = Readonly<Record<string, LayerStatus>>

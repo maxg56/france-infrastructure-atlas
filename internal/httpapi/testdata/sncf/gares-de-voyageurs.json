@@ -1,0 +1,45 @@
+[
+ {
+  "id": "g-part-dieu",
+  "nom": "Lyon Part-Dieu",
+  "libellecourt": "LPD",
+  "segment_drg": "A",
+  "codeinsee": "69383",
+  "codes_uic": "87723197",
+  "position_geographique": {
+   "lon": 4.8597,
+   "lat": 45.7606
+  }
+ },
+ {
+  "id": "g-perrache",
+  "nom": "Lyon Perrache",
+  "libellecourt": "LPR",
+  "segment_drg": "A;B",
+  "codeinsee": "69382",
+  "codes_uic": "87722025",
+  "position_geographique": {
+   "lon": 4.8255,
+   "lat": 45.7485
+  }
+ },
+ {
+  "id": "g-vaise",
+  "nom": "Lyon Vaise",
+  "libellecourt": "LVA",
+  "segment_drg": "B",
+  "codeinsee": "69389",
+  "codes_uic": "87721159",
+  "position_geographique": {
+   "lon": 4.8045,
+   "lat": 45.7807
+  }
+ },
+ {
+  "id": "g-sans-position",
+  "nom": "Gare fantôme",
+  "segment_drg": "C",
+  "codeinsee": "69123",
+  "position_geographique": null
+ }
+]

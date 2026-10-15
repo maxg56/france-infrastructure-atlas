@@ -1,0 +1,30 @@
+[
+ {
+  "code_ligne": "752000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "010+000",
+  "elect": "25000 volts alternatif"
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "015+000",
+  "elect": "1500 volts continu"
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 2,
+  "pkd": "015+000",
+  "pkf": "018+000",
+  "elect": "25000 volts alternatif"
+ },
+ {
+  "code_ligne": "999000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "000+500",
+  "elect": "25000 volts alternatif"
+ }
+]

@@ -27,6 +27,54 @@ type Query struct {
 	After string
 }
 
+// conditions returns the SQL conditions (on alias i) selecting q's layer,
+// territory and attribute filters, appending their arguments to args.
+func conditions(q Query, args *[]any) ([]string, error) {
+	arg := func(v any) int {
+		*args = append(*args, v)
+		return len(*args)
+	}
+	where := []string{fmt.Sprintf("i.layer = $%d", arg(q.Layer))}
+	if q.BBox != nil {
+		where = append(where, fmt.Sprintf("i.geom && ST_MakeEnvelope($%d, $%d, $%d, $%d, 4326)",
+			arg(q.BBox.MinLon), arg(q.BBox.MinLat), arg(q.BBox.MaxLon), arg(q.BBox.MaxLat)))
+	}
+	if q.Region != "" {
+		where = append(where, fmt.Sprintf("i.region = $%d", arg(q.Region)))
+	}
+	if q.Departement != "" {
+		where = append(where, fmt.Sprintf("i.departement = $%d", arg(q.Departement)))
+	}
+	for _, f := range q.Attributes {
+		if f.Attribute == "subcategory" && f.Values == nil {
+			return nil, fmt.Errorf("subcategory only supports enum filters")
+		}
+		var text, number string
+		key := 0
+		if f.Attribute == "subcategory" {
+			text = "i.subcategory"
+		} else {
+			key = arg(f.Attribute)
+			text = fmt.Sprintf("(i.attributes ->> $%d::text)", key)
+			number = fmt.Sprintf("(CASE WHEN jsonb_typeof(i.attributes -> $%[1]d::text) = 'number' THEN (i.attributes -> $%[1]d::text)::numeric END)", key)
+		}
+		switch {
+		case f.Values != nil:
+			where = append(where, fmt.Sprintf("%s = ANY($%d)", text, arg(f.Values)))
+		case f.Bool != nil:
+			where = append(where, fmt.Sprintf("(i.attributes -> $%d::text) = to_jsonb($%d::boolean)", key, arg(*f.Bool)))
+		default:
+			if f.Min != nil {
+				where = append(where, fmt.Sprintf("%s >= $%d", number, arg(*f.Min)))
+			}
+			if f.Max != nil {
+				where = append(where, fmt.Sprintf("%s <= $%d", number, arg(*f.Max)))
+			}
+		}
+	}
+	return where, nil
+}
+
 // AttributeFilter restricts an attribute. Exactly one of Values (enum),
 // Min/Max (range) or Bool (boolean) is set. The attribute "subcategory" is the
 // Infrastructure's subcategory; any other name is a public attribute.
@@ -79,52 +127,10 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 	if q.Limit < 1 {
 		return Page{}, fmt.Errorf("list infrastructures: limit must be positive, got %d", q.Limit)
 	}
-	where := []string{"i.layer = $1"}
-	args := []any{q.Layer}
-	if q.BBox != nil {
-		args = append(args, q.BBox.MinLon, q.BBox.MinLat, q.BBox.MaxLon, q.BBox.MaxLat)
-		where = append(where, fmt.Sprintf("i.geom && ST_MakeEnvelope($%d, $%d, $%d, $%d, 4326)",
-			len(args)-3, len(args)-2, len(args)-1, len(args)))
-	}
-	if q.Region != "" {
-		args = append(args, q.Region)
-		where = append(where, fmt.Sprintf("i.region = $%d", len(args)))
-	}
-	if q.Departement != "" {
-		args = append(args, q.Departement)
-		where = append(where, fmt.Sprintf("i.departement = $%d", len(args)))
-	}
-	for _, f := range q.Attributes {
-		if f.Attribute == "subcategory" && f.Values == nil {
-			return Page{}, fmt.Errorf("list infrastructures: subcategory only supports enum filters")
-		}
-		var text, number string
-		key := 0
-		if f.Attribute == "subcategory" {
-			text = "i.subcategory"
-		} else {
-			args = append(args, f.Attribute)
-			key = len(args)
-			text = fmt.Sprintf("(i.attributes ->> $%d::text)", key)
-			number = fmt.Sprintf("(CASE WHEN jsonb_typeof(i.attributes -> $%[1]d::text) = 'number' THEN (i.attributes -> $%[1]d::text)::numeric END)", key)
-		}
-		switch {
-		case f.Values != nil:
-			args = append(args, f.Values)
-			where = append(where, fmt.Sprintf("%s = ANY($%d)", text, len(args)))
-		case f.Bool != nil:
-			args = append(args, *f.Bool)
-			where = append(where, fmt.Sprintf("(i.attributes -> $%d::text) = to_jsonb($%d::boolean)", key, len(args)))
-		default:
-			if f.Min != nil {
-				args = append(args, *f.Min)
-				where = append(where, fmt.Sprintf("%s >= $%d", number, len(args)))
-			}
-			if f.Max != nil {
-				args = append(args, *f.Max)
-				where = append(where, fmt.Sprintf("%s <= $%d", number, len(args)))
-			}
-		}
+	args := []any{}
+	where, err := conditions(q, &args)
+	if err != nil {
+		return Page{}, err
 	}
 	from := "FROM published_infrastructures i WHERE " + strings.Join(where, " AND ")
 

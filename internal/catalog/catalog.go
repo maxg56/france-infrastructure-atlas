@@ -4,8 +4,10 @@
 package catalog
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -91,6 +93,21 @@ type DisplayAttribute struct {
 type Style struct {
 	// SizeBy scales point symbols with a numeric attribute (area ∝ value).
 	SizeBy *SizeBy `json:"sizeBy,omitempty" yaml:"sizeBy"`
+	// ColorBy colours features by the value of an enum filter attribute;
+	// unlisted values use the family colour.
+	ColorBy *ColorBy `json:"colorBy,omitempty" yaml:"colorBy"`
+}
+
+// ColorBy maps values of an enum filter to colours, in legend order.
+type ColorBy struct {
+	Attribute string       `json:"attribute" yaml:"attribute"`
+	Colors    []ValueColor `json:"colors" yaml:"colors"`
+}
+
+// ValueColor is the colour of one value.
+type ValueColor struct {
+	Value string `json:"value" yaml:"value"`
+	Color string `json:"color" yaml:"color"`
 }
 
 // SizeBy maps attribute values in [0, Max] to the symbol size range.
@@ -144,7 +161,11 @@ func Load(path string) (*Catalog, error) {
 		return nil, fmt.Errorf("read catalog: %w", err)
 	}
 	var c Catalog
-	if err := yaml.Unmarshal(raw, &c); err != nil {
+	// Strict: an unknown key is an error, not silently dropped (a comma in a
+	// flow mapping such as `{ label: 1,5 kV }` would otherwise go unnoticed).
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(&c); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("parse catalog %s: %w", path, err)
 	}
 	c.normalize()
@@ -188,6 +209,14 @@ func (c *Catalog) normalize() {
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
+// attributeName is the shape of every attribute name in the catalog. Tile
+// columns are generated from these names, so they must be plain identifiers.
+var attributeName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// reservedAttributes are feature properties set by the API itself; a public
+// attribute may not reuse them (subcategory is filterable, as the column).
+var reservedAttributes = map[string]bool{"id": true, "name": true, "dataset": true, "region": true, "departement": true, "geom": true}
+
 func (c *Catalog) validate() error {
 	var errs []error
 	families := map[string]bool{}
@@ -226,8 +255,8 @@ func (c *Catalog) validate() error {
 		shown := map[string]DisplayKind{}
 		for _, a := range l.Attributes {
 			switch _, dup := shown[a.Attribute]; {
-			case a.Attribute == "":
-				errs = append(errs, fmt.Errorf("layer %q: an attribute has no name", l.ID))
+			case !attributeName.MatchString(a.Attribute):
+				errs = append(errs, fmt.Errorf("layer %q: attribute %q must match %s", l.ID, a.Attribute, attributeName))
 				continue
 			case a.Label == "":
 				errs = append(errs, fmt.Errorf("layer %q: attribute %q has no label", l.ID, a.Attribute))
@@ -241,7 +270,21 @@ func (c *Catalog) validate() error {
 				errs = append(errs, fmt.Errorf("layer %q: attribute %q has unknown kind %q", l.ID, a.Attribute, a.Kind))
 			}
 		}
-		if s := l.Style.SizeBy; s != nil && (s.Attribute == "" || s.Max <= 0) {
+		if colorBy := l.Style.ColorBy; colorBy != nil {
+			f, ok := l.Filter(colorBy.Attribute)
+			if !ok || f.Kind != FilterEnum {
+				errs = append(errs, fmt.Errorf("layer %q: style.colorBy attribute %q must be an enum filter", l.ID, colorBy.Attribute))
+			}
+			for _, vc := range colorBy.Colors {
+				if !ok {
+					break
+				}
+				if !f.HasValue(vc.Value) || !hexColor.MatchString(vc.Color) {
+					errs = append(errs, fmt.Errorf("layer %q: style.colorBy: %q → %q is not a declared value with a #rrggbb colour", l.ID, vc.Value, vc.Color))
+				}
+			}
+		}
+		if s := l.Style.SizeBy; s != nil && (!attributeName.MatchString(s.Attribute) || s.Max <= 0) {
 			errs = append(errs, fmt.Errorf("layer %q: style.sizeBy needs an attribute and a positive max", l.ID))
 		} else if s != nil && shown[s.Attribute] != DisplayNumber {
 			// The sheet ranks by this attribute and labels the rank with its display label.
@@ -249,8 +292,11 @@ func (c *Catalog) validate() error {
 		}
 		attributes := map[string]bool{}
 		for _, f := range l.Filters {
-			if strings.ContainsAny(f.Attribute, ".,") {
-				errs = append(errs, fmt.Errorf("layer %q: filter attribute %q may not contain '.' or ','", l.ID, f.Attribute))
+			if !attributeName.MatchString(f.Attribute) {
+				errs = append(errs, fmt.Errorf("layer %q: filter attribute %q must match %s", l.ID, f.Attribute, attributeName))
+			}
+			if reservedAttributes[f.Attribute] {
+				errs = append(errs, fmt.Errorf("layer %q: filter attribute %q is a reserved property name", l.ID, f.Attribute))
 			}
 			if f.Attribute == "" || attributes[f.Attribute] {
 				errs = append(errs, fmt.Errorf("layer %q: filter %q: missing or duplicate attribute", l.ID, f.Attribute))

@@ -1,5 +1,6 @@
 families:
   - { id: production, label: Production énergétique, color: "#f5a524" }
+  - { id: ferroviaire, label: Réseau ferroviaire, color: "#a78bfa" }
   - { id: test, label: Test, color: "#888888" }
 layers:
   - id: production-installations
@@ -24,3 +25,43 @@ layers:
       - { attribute: puissance_mw, label: Puissance installée, kind: number, unit: MW }
       - { attribute: technologie, label: Technologie }
   - { id: test-zones, family: test, label: Zones de test, geometryType: polygon, renderMode: features, datasets: [test-zones] }
+  - id: rail-lignes
+    family: ferroviaire
+    label: Lignes ferroviaires
+    geometryType: line
+    renderMode: tiles
+    minZoom: 5
+    datasets: [sncf-lignes]
+    filters:
+      - attribute: subcategory
+        label: Type de ligne
+        kind: enum
+        values:
+          - { value: lgv, label: Ligne à grande vitesse }
+          - { value: classique, label: Ligne classique }
+          - { value: voie-etroite, label: Voie étroite }
+      - attribute: electrification
+        label: Électrification
+        kind: enum
+        values:
+          - { value: 25kv-ac, label: 25 kV alternatif }
+          - { value: 1-5kv-dc, label: "1,5 kV continu" }
+          - { value: autre, label: Autre tension }
+          - { value: aucune, label: Non électrifiée }
+      - attribute: statut
+        label: Statut
+        kind: enum
+        values:
+          - { value: exploitee, label: Exploitée }
+          - { value: neutralisee, label: Neutralisée }
+          - { value: fermee, label: Fermée }
+    attributes:
+      - { attribute: code_ligne, label: Code ligne }
+      - { attribute: vitesse_max_kmh, label: Vitesse maximale, kind: number, unit: km/h }
+  - id: rail-gares
+    family: ferroviaire
+    label: Gares de voyageurs
+    geometryType: point
+    renderMode: features
+    minZoom: 7
+    datasets: [sncf-gares]

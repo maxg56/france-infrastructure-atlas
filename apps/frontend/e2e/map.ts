@@ -26,17 +26,17 @@ export async function jumpTo(page: Page, center: [number, number], zoom: number)
   await mapIdle(page)
 }
 
-/** Features of a source as currently rendered: clusters and single points. */
-export async function renderedSource(page: Page, sourceId: string) {
-  return page.evaluate((id) => {
+/** Features of a source as currently rendered: clusters and single features. */
+export async function renderedSource(page: Page, sourceId: string, sourceLayer?: string) {
+  return page.evaluate(([id, layer]) => {
     const map = window.__atlasMap!
     if (!map.getSource(id)) return null
-    const features = map.querySourceFeatures(id)
+    const features = map.querySourceFeatures(id, layer ? { sourceLayer: layer } : {})
     return {
       clusters: features.filter((f) => f.properties.cluster).length,
       points: features.filter((f) => !f.properties.cluster).length,
     }
-  }, sourceId)
+  }, [sourceId, sourceLayer] as const)
 }
 
 /** Page coordinates of a geographic position on the map. */

@@ -1,0 +1,169 @@
+[
+ {
+  "code_ligne": "752000",
+  "rg_troncon": 1,
+  "pk_debut_r": "000+000",
+  "pk_fin_r": "010+000",
+  "libelle": "Exploitée",
+  "mnemo": "EXPLOI",
+  "geo_shape": {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      4.8,
+      45.7
+     ],
+     [
+      4.9,
+      45.8
+     ],
+     [
+      5.0,
+      45.9
+     ]
+    ]
+   },
+   "properties": {}
+  }
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 1,
+  "pk_debut_r": "000+000",
+  "pk_fin_r": "020+000",
+  "libelle": "Exploitée",
+  "mnemo": "EXPLOI",
+  "geo_shape": {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      4.82,
+      45.74
+     ],
+     [
+      4.84,
+      45.62
+     ],
+     [
+      4.85,
+      45.5
+     ]
+    ]
+   },
+   "properties": {}
+  }
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 1,
+  "pk_debut_r": "020+000",
+  "pk_fin_r": "030+000",
+  "libelle": "Neutralisée",
+  "mnemo": "NEUT",
+  "geo_shape": {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      4.85,
+      45.5
+     ],
+     [
+      4.9,
+      45.4
+     ]
+    ]
+   },
+   "properties": {}
+  }
+ },
+ {
+  "code_ligne": "999000",
+  "rg_troncon": 1,
+  "pk_debut_r": "000-500",
+  "pk_fin_r": "004+500",
+  "libelle": "Fermée",
+  "mnemo": "FERME",
+  "geo_shape": {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -2.1,
+      48.1
+     ],
+     [
+      -2.0,
+      48.15
+     ]
+    ]
+   },
+   "properties": {}
+  }
+ },
+ {
+  "code_ligne": "123456",
+  "rg_troncon": 1,
+  "pk_debut_r": "000+000",
+  "pk_fin_r": "001+000",
+  "libelle": "Exploitée",
+  "mnemo": "EXPLOI",
+  "geo_shape": null
+ },
+ {
+  "code_ligne": "999000",
+  "rg_troncon": 1,
+  "pk_debut_r": "000-500",
+  "pk_fin_r": "004+500",
+  "libelle": "Fermée",
+  "mnemo": "FERME",
+  "geo_shape": {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -2.0,
+      48.15
+     ],
+     [
+      -1.95,
+      48.2
+     ]
+    ]
+   },
+   "properties": {}
+  }
+ },
+ {
+  "code_ligne": "999000",
+  "rg_troncon": 1,
+  "pk_debut_r": "000-500",
+  "pk_fin_r": "004+500",
+  "libelle": "Fermée",
+  "mnemo": "FERME",
+  "geo_shape": {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -2.1,
+      48.1
+     ],
+     [
+      -2.0,
+      48.15
+     ]
+    ]
+   },
+   "properties": {}
+  }
+ }
+]

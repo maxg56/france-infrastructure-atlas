@@ -20,6 +20,8 @@ Pour charger les données (le `worker` est dans l'image de l'API) :
 ```sh
 docker compose -f compose.dev.yaml exec api /app/worker territoires
 docker compose -f compose.dev.yaml exec api /app/worker import odre-registre-production
+docker compose -f compose.dev.yaml exec api /app/worker import sncf-lignes
+docker compose -f compose.dev.yaml exec api /app/worker import sncf-gares
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
 ```
 
@@ -56,6 +58,7 @@ Deux seams, et seulement deux :
 | `GET /api/v1/layers` | Catalogue des Familles et Couches               |
 | `GET /api/v1/infrastructures/{id}` | Fiche d'une Infrastructure : attributs publics, Dataset (organisme, licence, URL source, date de mise à jour), rang dans sa région selon l'attribut de taille de sa couche |
 | `GET /api/v1/datasets` | Datasets publiés (licence validée) avec licence, URL, date de mise à jour et nombre d'objets |
+| `GET /api/v1/tiles/{layer}/{z}/{x}/{y}` | Tuile vectorielle (MVT) d'une couche, mêmes filtres que `/infrastructures` ; `204` si vide ; `ETag` lié à la version publiée des Datasets (revalidation `304`) |
 | `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
 | `GET /api/v1/search?q=` | Recherche de lieux (régions, départements, communes) sans tenir compte de la casse ni des accents ; 10 résultats au plus |
 | `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |

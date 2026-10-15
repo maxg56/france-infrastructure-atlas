@@ -1,0 +1,23 @@
+[
+ {
+  "code_ligne": "752000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "010+000",
+  "catlig": "Ligne à grande vitesse"
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "030+000",
+  "catlig": "Ligne du réseau conventionnel à écartement normal"
+ },
+ {
+  "code_ligne": "999000",
+  "rg_troncon": 1,
+  "pkd": "000-500",
+  "pkf": "004+500",
+  "catlig": "Ligne du réseau conventionnel à voie étroite"
+ }
+]

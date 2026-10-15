@@ -5,10 +5,12 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
 	"github.com/maxg56/france-infrastructure-atlas/internal/geo"
 )
 
@@ -37,37 +39,24 @@ func (d Deps) infrastructures(w http.ResponseWriter, r *http.Request) {
 
 func (d Deps) parseQuery(r *http.Request) (geo.Query, error) {
 	p := r.URL.Query()
-	q := geo.Query{Layer: p.Get("layer"), Limit: defaultLimit}
-
-	if q.Layer == "" {
-		return q, errors.New("paramètre layer obligatoire")
+	if p.Get("layer") == "" {
+		return geo.Query{}, errors.New("paramètre layer obligatoire")
 	}
-	layer, ok := d.Catalog.Layer(q.Layer)
+	layer, ok := d.Catalog.Layer(p.Get("layer"))
 	if !ok {
-		return q, errors.New("couche inconnue : " + q.Layer)
+		return geo.Query{}, errors.New("couche inconnue : " + p.Get("layer"))
 	}
-	attrs, err := parseAttributeFilters(layer, p)
+	q, err := parseFilters(layer, p)
 	if err != nil {
 		return q, err
 	}
-	q.Attributes = attrs
+	q.Limit = defaultLimit
 	if v := p.Get("bbox"); v != "" {
 		bbox, err := parseBBox(v)
 		if err != nil {
 			return q, err
 		}
 		q.BBox = &bbox
-	}
-	for _, f := range []struct {
-		param string
-		dst   *string
-	}{{"region", &q.Region}, {"departement", &q.Departement}} {
-		if v := p.Get(f.param); v != "" {
-			if !territoryCode.MatchString(v) {
-				return q, errors.New(f.param + " doit être un code INSEE (ex. 84, 07, 2A)")
-			}
-			*f.dst = v
-		}
 	}
 	if v := p.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -83,6 +72,29 @@ func (d Deps) parseQuery(r *http.Request) (geo.Query, error) {
 		}
 		q.After = after
 	}
+	return q, nil
+}
+
+// parseFilters reads the territory and attribute filters shared by the list
+// and the tiles.
+func parseFilters(layer catalog.Layer, p url.Values) (geo.Query, error) {
+	q := geo.Query{Layer: layer.ID}
+	for _, f := range []struct {
+		param string
+		dst   *string
+	}{{"region", &q.Region}, {"departement", &q.Departement}} {
+		if v := p.Get(f.param); v != "" {
+			if !territoryCode.MatchString(v) {
+				return q, errors.New(f.param + " doit être un code INSEE (ex. 84, 07, 2A)")
+			}
+			*f.dst = v
+		}
+	}
+	attrs, err := parseAttributeFilters(layer, p)
+	if err != nil {
+		return q, err
+	}
+	q.Attributes = attrs
 	return q, nil
 }
 

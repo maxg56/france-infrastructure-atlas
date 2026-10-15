@@ -59,3 +59,56 @@ réseau. Conformément au PRD, les postes et raccordements ne sont pas diffusés
 - Une installation dont la commune est absente du référentiel (communes
   fusionnées, codes historiques) est rejetée et comptée dans l'ImportJob
   (5 au premier import réel, octobre 2026).
+
+## Réseau ferré national — SNCF Réseau
+
+Dataset `sncf-lignes` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | SNCF Réseau |
+| Licence       | Open Database License (ODbL) v1.0 — attribution obligatoire ; partage à l'identique d'une base dérivée **diffusée publiquement** (l'atlas est privé) |
+| Portail       | <https://ressources.data.sncf.com> |
+| Jeux utilisés | `formes-des-lignes-du-rfn` (géométrie et statut des tronçons), `lignes-lgv-et-par-ecartement` (type), `liste-des-lignes-electrifiees` (électrification), `regime-dexploitation-des-lignes` (nom de ligne, nombre de voies), `vitesse-maximale-nominale-sur-ligne` |
+| Fréquence     | Irrégulière (dernières mises à jour 2020–2022) |
+| Couverture    | ~1 600 tronçons, ~28 000 km dont ~2 500 km de LGV exploitées |
+| Import        | `worker import sncf-lignes` |
+
+**Construction des tronçons.** La base est le fichier de formes : un tronçon
+est une ligne (`code_ligne`) entre deux points kilométriques, avec son statut.
+Type, électrification, nombre de voies et vitesse proviennent des autres jeux,
+rattachés par code de ligne : la valeur retenue est celle qui couvre la plus
+grande partie du tronçon (les points kilométriques négatifs, « 000-377 »,
+précèdent l'origine). Un tronçon publié en plusieurs morceaux devient une
+seule géométrie multi-ligne.
+
+**Normalisation.** Type : `lgv`, `classique`, `voie-etroite`. Électrification :
+`25kv-ac`, `1-5kv-dc`, `autre` (15 kV 16⅔ Hz, 3 kV, 750–850 V par 3ᵉ rail),
+`aucune`. Statut : `exploitee`, `neutralisee`, `fermee` (toutes variantes et
+« retranchée »), `declassee`, `transferee`, `travaux` ; le libellé SNCF
+d'origine est conservé (`statut_detail`).
+
+**Exclus délibérément.** Les jeux décrivant la signalisation et la sécurité
+(KVB, circuits de voie, liaison radio sol-train, cantonnement, traversées de
+voie par le public) ne sont pas importés, conformément au PRD.
+
+**Limites connues.**
+- L'usage voyageurs ou fret n'est pas publié en open data : non disponible.
+- Un tronçon partiellement électrifié prend l'électrification majoritaire.
+- Les noms de lignes ne sont publiés que pour une partie du réseau ; à
+  défaut, la ligne est nommée « Ligne <code> ».
+
+## Gares de voyageurs — SNCF Gares & Connexions
+
+Dataset `sncf-gares` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Licence       | Open Database License (ODbL) v1.0 |
+| URL           | <https://ressources.data.sncf.com/explore/dataset/gares-de-voyageurs/> |
+| Fréquence     | Quotidienne |
+| Couverture    | ~2 800 gares, positionnées |
+| Import        | `worker import sncf-gares` |
+
+Catégorie DRG : A (nationale), B (régionale), C (locale) ; une gare classée
+dans plusieurs segments (« A;B ») garde le plus élevé.

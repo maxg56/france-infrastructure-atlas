@@ -1,0 +1,17 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: line
+    renderMode: tiles
+    filters:
+      - attribute: courant
+        label: Courant
+        kind: enum
+        values: [{ value: ac, label: AC }]
+    style:
+      colorBy:
+        attribute: courant
+        colors: [{ value: dc, color: "#ffffff" }]

@@ -1,0 +1,23 @@
+[
+ {
+  "code_ligne": "752000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "010+000",
+  "v_max": "300"
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 1,
+  "pkd": "000+000",
+  "pkf": "020+000",
+  "v_max": "160"
+ },
+ {
+  "code_ligne": "830000",
+  "rg_troncon": 2,
+  "pkd": "000+000",
+  "pkf": "020+000",
+  "v_max": null
+ }
+]

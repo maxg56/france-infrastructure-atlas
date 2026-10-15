@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
 	"github.com/maxg56/france-infrastructure-atlas/internal/httpapi"
@@ -17,7 +18,8 @@ func newServer(t *testing.T, db *testkit.PostGIS, catalogPath string) *httptest.
 	if err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
-	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: db.Pool, Catalog: cat}))
+	// No version caching in tests: an import must show in the next tile ETag.
+	srv := httptest.NewServer(httpapi.New(httpapi.Deps{DB: db.Pool, Catalog: cat, VersionTTL: time.Nanosecond}))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -158,15 +160,18 @@ func TestAPI(t *testing.T) {
 
 func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 	cases := map[string]string{
-		"unknown family":       "testdata/invalid-unknown-family.yaml",
-		"duplicate layer id":   "testdata/invalid-duplicate-layer.yaml",
-		"unknown render mode":  "testdata/invalid-render-mode.yaml",
-		"duplicate filter":     "testdata/invalid-duplicate-filter.yaml",
-		"empty family id":      "testdata/invalid-empty-family-id.yaml",
-		"zoom above 24":        "testdata/invalid-zoom.yaml",
-		"subcategory range":    "testdata/invalid-subcategory-range.yaml",
-		"filter wire format":   "testdata/invalid-filter-wire.yaml",
-		"sizeBy not displayed": "testdata/invalid-sizeby.yaml",
+		"unknown family":           "testdata/invalid-unknown-family.yaml",
+		"duplicate layer id":       "testdata/invalid-duplicate-layer.yaml",
+		"unknown render mode":      "testdata/invalid-render-mode.yaml",
+		"duplicate filter":         "testdata/invalid-duplicate-filter.yaml",
+		"empty family id":          "testdata/invalid-empty-family-id.yaml",
+		"zoom above 24":            "testdata/invalid-zoom.yaml",
+		"subcategory range":        "testdata/invalid-subcategory-range.yaml",
+		"filter wire format":       "testdata/invalid-filter-wire.yaml",
+		"sizeBy not displayed":     "testdata/invalid-sizeby.yaml",
+		"colorBy undeclared value": "testdata/invalid-colorby.yaml",
+		"unknown YAML key":         "testdata/invalid-unknown-key.yaml",
+		"reserved attribute":       "testdata/invalid-reserved.yaml",
 	}
 	for name, path := range cases {
 		t.Run(name, func(t *testing.T) {

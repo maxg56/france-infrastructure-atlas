@@ -152,6 +152,7 @@ function StatusLine({ status }: { status: LayerStatus }) {
         </p>
       )
     case 'ready':
+      if (status.inView === undefined) return null
       return (
         <p className="mt-1 pl-6 text-xs text-slate-400">
           {status.complete ? '' : '≥ '}
