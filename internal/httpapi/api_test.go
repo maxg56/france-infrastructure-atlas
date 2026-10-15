@@ -160,18 +160,19 @@ func TestAPI(t *testing.T) {
 
 func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 	cases := map[string]string{
-		"unknown family":           "testdata/invalid-unknown-family.yaml",
-		"duplicate layer id":       "testdata/invalid-duplicate-layer.yaml",
-		"unknown render mode":      "testdata/invalid-render-mode.yaml",
-		"duplicate filter":         "testdata/invalid-duplicate-filter.yaml",
-		"empty family id":          "testdata/invalid-empty-family-id.yaml",
-		"zoom above 24":            "testdata/invalid-zoom.yaml",
-		"subcategory range":        "testdata/invalid-subcategory-range.yaml",
-		"filter wire format":       "testdata/invalid-filter-wire.yaml",
-		"sizeBy not displayed":     "testdata/invalid-sizeby.yaml",
-		"colorBy undeclared value": "testdata/invalid-colorby.yaml",
-		"unknown YAML key":         "testdata/invalid-unknown-key.yaml",
-		"reserved attribute":       "testdata/invalid-reserved.yaml",
+		"unknown family":            "testdata/invalid-unknown-family.yaml",
+		"duplicate layer id":        "testdata/invalid-duplicate-layer.yaml",
+		"unknown render mode":       "testdata/invalid-render-mode.yaml",
+		"duplicate filter":          "testdata/invalid-duplicate-filter.yaml",
+		"empty family id":           "testdata/invalid-empty-family-id.yaml",
+		"zoom above 24":             "testdata/invalid-zoom.yaml",
+		"subcategory range":         "testdata/invalid-subcategory-range.yaml",
+		"filter wire format":        "testdata/invalid-filter-wire.yaml",
+		"sizeBy not displayed":      "testdata/invalid-sizeby.yaml",
+		"colorBy undeclared value":  "testdata/invalid-colorby.yaml",
+		"unknown YAML key":          "testdata/invalid-unknown-key.yaml",
+		"reserved attribute":        "testdata/invalid-reserved.yaml",
+		"enum value with separator": "testdata/invalid-enum-value.yaml",
 	}
 	for name, path := range cases {
 		t.Run(name, func(t *testing.T) {

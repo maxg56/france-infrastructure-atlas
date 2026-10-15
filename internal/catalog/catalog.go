@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"regexp"
-	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -215,6 +214,10 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // columns are generated from these names, so they must be plain identifiers.
 var attributeName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
+// enumValueShape is the shape of enum filter values: they travel in API
+// parameters ("a,b") and in view links ("a|b"), so separators are excluded.
+var enumValueShape = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
 // reservedAttributes are feature properties set by the API itself; a public
 // attribute may not reuse them (subcategory is filterable, as the column).
 var reservedAttributes = map[string]bool{"id": true, "name": true, "dataset": true, "region": true, "departement": true, "geom": true}
@@ -314,8 +317,8 @@ func (c *Catalog) validate() error {
 				}
 				values := map[string]bool{}
 				for _, v := range f.Values {
-					if v.Value == "" || strings.Contains(v.Value, ",") {
-						errs = append(errs, fmt.Errorf("layer %q: enum filter %q: value %q is empty or contains ','", l.ID, f.Attribute, v.Value))
+					if !enumValueShape.MatchString(v.Value) {
+						errs = append(errs, fmt.Errorf("layer %q: enum filter %q: value %q must match %s", l.ID, f.Attribute, v.Value, enumValueShape))
 					}
 					if values[v.Value] {
 						errs = append(errs, fmt.Errorf("layer %q: enum filter %q: duplicate value %q", l.ID, f.Attribute, v.Value))

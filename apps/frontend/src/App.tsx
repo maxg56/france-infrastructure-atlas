@@ -1,44 +1,51 @@
 import { useCallback, useMemo, useState } from 'react'
+import { fetchDatasets } from './api/client'
 import type { PlaceResult, Territory } from './api/types'
+import { useApi } from './api/useApi'
+import { DetailsPanel, type Selection } from './details/DetailsPanel'
 import { type LayerFilterValues, toMapLibreFilter, toQueryParams } from './layers/filters'
 import { LayerPanel } from './layers/LayerPanel'
 import type { LayerStatus, LayerStatuses } from './layers/status'
 import type { TerritorySelection } from './layers/TerritoryFilter'
 import { useCatalog } from './layers/useCatalog'
 import { useTerritories } from './layers/useTerritories'
-import { AtlasMap, type MapFocus } from './map/AtlasMap'
+import { AtlasMap, type Camera, type MapFocus } from './map/AtlasMap'
 import type { LayerRequest } from './map/featureLayers'
-import { fetchDatasets } from './api/client'
-import { useApi } from './api/useApi'
-import { DetailsPanel, type Selection } from './details/DetailsPanel'
 import { TopBar } from './shell/TopBar'
+import { useTheme } from './state/theme'
+import { useViewState } from './state/useViewState'
+import type { BasemapId } from './state/viewState'
 
 /** Metropolitan France, Corsica included. */
 const FRANCE: MapFocus = { bbox: [-5.5, 41.2, 10.0, 51.3] }
 
 export function App() {
+  const [theme, setTheme] = useTheme()
+  const themeBasemap: BasemapId = theme === 'clair' ? 'clair' : 'sombre'
+  const { state, update, replace, restored } = useViewState(themeBasemap)
   const catalog = useCatalog()
   const territories = useTerritories()
   const datasets = useApi(fetchDatasets)
-  const [selection, setSelection] = useState<Selection>()
-  const [active, setActive] = useState<ReadonlySet<string>>(new Set())
   const [statuses, setStatuses] = useState<LayerStatuses>({})
-  const [territory, setTerritory] = useState<TerritorySelection>({})
   const [focus, setFocus] = useState<MapFocus>()
-  const [filters, setFilters] = useState<Readonly<Record<string, LayerFilterValues>>>({})
+  // Names of the features under the last click; the URL only has the opened id.
+  const [candidates, setCandidates] = useState<Selection['candidates']>()
 
-  const setLayerFilters = useCallback((layerId: string, values: LayerFilterValues) => {
-    setFilters((prev) => ({ ...prev, [layerId]: values }))
-  }, [])
+  const active = useMemo(() => new Set(state.layers), [state.layers])
 
-  const toggle = useCallback((layerId: string, on: boolean) => {
-    setActive((prev) => {
-      const next = new Set(prev)
-      if (on) next.add(layerId)
-      else next.delete(layerId)
-      return next
-    })
-  }, [])
+  const toggle = useCallback(
+    (layerId: string, on: boolean) =>
+      update((prev) => ({
+        layers: on ? [...prev.layers.filter((id) => id !== layerId), layerId] : prev.layers.filter((id) => id !== layerId),
+        filters: on ? prev.filters : Object.fromEntries(Object.entries(prev.filters).filter(([id]) => id !== layerId)),
+      })),
+    [update],
+  )
+
+  const setLayerFilters = useCallback(
+    (layerId: string, values: LayerFilterValues) => update((prev) => ({ filters: { ...prev.filters, [layerId]: values } })),
+    [update],
+  )
 
   const setStatus = useCallback((layerId: string, status: LayerStatus | undefined) => {
     setStatuses((prev) =>
@@ -48,61 +55,110 @@ export function App() {
     )
   }, [])
 
-  const chooseTerritory = useCallback((value: TerritorySelection, target: Territory | undefined) => {
-    setTerritory(value)
-    setFocus(target ? { bbox: target.bbox } : FRANCE)
-  }, [])
+  const chooseTerritory = useCallback(
+    (value: TerritorySelection, target: Territory | undefined) => {
+      update({ territory: value })
+      setFocus(target ? { bbox: target.bbox } : FRANCE)
+    },
+    [update],
+  )
 
   const goToPlace = useCallback((place: PlaceResult) => setFocus({ bbox: place.bbox }), [])
+  const moved = useCallback((camera: Camera) => replace({ camera }), [replace])
+
+  const changeTheme = useCallback(
+    (next: 'sombre' | 'clair') => {
+      setTheme(next)
+      // The dark and light basemaps follow the theme; other basemaps stay.
+      if (state.basemap === 'sombre' || state.basemap === 'clair') update({ basemap: next })
+    },
+    [setTheme, state.basemap, update],
+  )
+
+  // Back / Forward: the map jumps to the restored camera, or back to the whole
+  // of France for an entry without one; a pending choice list is dropped.
+  const [jumpTo, setJumpTo] = useState<Camera>()
+  const [seenRestore, setSeenRestore] = useState(restored)
+  if (seenRestore !== restored) {
+    setSeenRestore(restored)
+    setCandidates(undefined)
+    if (state.camera) setJumpTo({ ...state.camera })
+    else setFocus({ ...FRANCE })
+  }
+
+  const selection: Selection | undefined = state.selected
+    ? { candidates: candidates ?? [{ id: state.selected, name: state.selected }], chosen: state.selected }
+    : candidates && candidates.length > 1
+      ? { candidates }
+      : undefined
+
+  const select = useCallback(
+    (found: Selection['candidates']) => {
+      setCandidates(found)
+      update({ selected: found.length === 1 ? found[0]?.id : undefined })
+    },
+    [update],
+  )
 
   const requests = useMemo<LayerRequest[]>(() => {
     if (catalog.status !== 'ready') return []
     const territoryParams: Record<string, string> = {}
-    if (territory.region) territoryParams.region = territory.region
-    if (territory.departement) territoryParams.departement = territory.departement
+    if (state.territory.region) territoryParams.region = state.territory.region
+    if (state.territory.departement) territoryParams.departement = state.territory.departement
+    // Catalog order, whatever the order layers were turned on in.
     return catalog.data.layers
-      .filter((l) => active.has(l.id))
+      .filter((layer) => active.has(layer.id))
       .map((layer) => {
-        const values = filters[layer.id] ?? {}
-        return {
-          layer,
-          params: { ...territoryParams, ...toQueryParams(layer, values) },
-          filter: toMapLibreFilter(layer, values),
-        }
+        const values = state.filters[layer.id] ?? {}
+        return { layer, params: { ...territoryParams, ...toQueryParams(layer, values) }, filter: toMapLibreFilter(layer, values) }
       })
-  }, [catalog, active, territory, filters])
+  }, [catalog, active, state.territory, state.filters])
+
   const catalogData = catalog.status === 'ready' ? catalog.data : undefined
   const territoryData = territories.status === 'ready' ? territories.data : undefined
 
   return (
     <div className="flex h-dvh flex-col bg-slate-950 text-slate-100">
-      <TopBar onPlace={goToPlace} />
-      <main className="flex min-h-0 flex-1">
+      <TopBar
+        onPlace={goToPlace}
+        basemap={state.basemap}
+        onBasemap={(basemap) => update({ basemap })}
+        theme={theme}
+        onTheme={changeTheme}
+      />
+      <main className="relative flex min-h-0 flex-1">
         <LayerPanel
           state={catalog}
           active={active}
           statuses={statuses}
           onToggle={toggle}
-          filters={filters}
+          filters={state.filters}
           onFilter={setLayerFilters}
           datasets={datasets.status === 'ready' ? datasets.data : []}
           territories={territories}
-          territory={territory}
+          territory={state.territory}
           onTerritory={chooseTerritory}
         />
         <AtlasMap
           layers={requests}
           catalog={catalogData}
+          basemap={state.basemap}
+          initialCamera={state.camera}
+          jumpTo={jumpTo}
           focus={focus}
+          onCameraChange={moved}
           onLayerStatus={setStatus}
-          onSelect={(candidates) => setSelection({ candidates })}
+          onSelect={select}
         />
         <DetailsPanel
           selection={selection}
-          onChoose={(chosen) => setSelection((s) => s && { ...s, chosen })}
           catalog={catalogData}
           territories={territoryData}
-          onClose={() => setSelection(undefined)}
+          onChoose={(chosen) => update({ selected: chosen })}
+          onClose={() => {
+            setCandidates(undefined)
+            update({ selected: undefined })
+          }}
         />
       </main>
     </div>

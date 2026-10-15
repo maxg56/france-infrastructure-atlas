@@ -191,6 +191,16 @@ export class FeatureLayerManager {
    * filters keep their data; a filter change reloads the layer.
    */
   sync(requests: LayerRequest[], families: Family[]): void {
+    this.last = { requests, families }
+    // A basemap switch is under way: sync once the new style is in.
+    if (this.switchingStyle) return
+    // Drawing order: polygons, then lines, then points on top; catalog order
+    // within a kind (requests come in catalog order).
+    const rank = { polygon: 0, line: 1, point: 2 } as const
+    this.order = [...requests]
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => rank[a.r.layer.geometryType] - rank[b.r.layer.geometryType] || a.i - b.i)
+      .map(({ r }) => r.layer.id)
     const wanted = new Map(requests.map((r) => [r.layer.id, r]))
     for (const [id, entry] of this.active) {
       if (!wanted.has(id)) this.remove(entry)
@@ -224,6 +234,45 @@ export class FeatureLayerManager {
       this.setSource(entry)
       this.refresh(entry)
     }
+  }
+
+  private switchingStyle = false
+  /** Active layer ids, bottom to top. */
+  private order: string[] = []
+
+  /** The first map layer drawn above this catalog layer, to insert below it. */
+  private beforeId(layer: Layer): string | undefined {
+    const above = this.order.slice(this.order.indexOf(layer.id) + 1)
+    for (const id of above) {
+      const entry = this.active.get(id)
+      const first = entry && drawnLayers(entry.layer).find((d) => this.map.getLayer(d.id))
+      if (first) return first.id
+    }
+    return undefined
+  }
+  private last: { requests: LayerRequest[]; families: Family[] } | undefined
+
+  /**
+   * Call before map.setStyle: the data layers are carried over by the caller's
+   * transformStyle; changes requested meanwhile are applied once the new
+   * style has loaded.
+   */
+  beforeStyleSwitch(): void {
+    this.switchingStyle = true
+    const resume = () => {
+      if (!this.switchingStyle) return
+      this.switchingStyle = false
+      clearTimeout(watchdog)
+      // Layers the new style did not carry over (e.g. after a failed
+      // switch) are put back, before applying the latest requests.
+      for (const entry of this.active.values()) {
+        if (!this.map.getSource(sourceId(entry.layer))) this.setSource(entry)
+      }
+      if (this.last) this.sync(this.last.requests, this.last.families)
+    }
+    this.map.once('style.load', resume)
+    // A switch that never completes must not freeze the layers for good.
+    const watchdog = setTimeout(resume, 15_000)
   }
 
   destroy(): void {
@@ -270,7 +319,8 @@ export class FeatureLayerManager {
         ...(filter ? { filter } : {}),
       })
     }
-    for (const spec of this.layerSpecs(entry)) this.map.addLayer(spec)
+    const before = this.beforeId(layer)
+    for (const spec of this.layerSpecs(entry)) this.map.addLayer(spec, before)
   }
 
   private layerSpecs(entry: Active): LayerSpecification[] {

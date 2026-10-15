@@ -9,6 +9,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './maplibreWorker'
 import { useEffect, useRef, useState } from 'react'
 import type { BBox, Catalog } from '../api/types'
+import type { BasemapId } from '../state/viewState'
+import { basemapStyle } from './basemaps'
 import { categoryLabel } from '../details/labels'
 import type { LayerStatus } from '../layers/status'
 import { FeatureLayerManager, type LayerEvents, type LayerRequest } from './featureLayers'
@@ -21,16 +23,27 @@ declare global {
   }
 }
 
+/** transformStyle keeping the atlas's data sources and layers across a basemap switch. */
+function carryDataLayers(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
+  // Cluster labels need glyphs, even on raster basemaps.
+  const glyphs = next.glyphs ?? previous?.glyphs
+  return {
+    ...next,
+    ...(glyphs ? { glyphs } : {}),
+    sources: {
+      ...next.sources,
+      ...Object.fromEntries(Object.entries(previous?.sources ?? {}).filter(([id]) => id.startsWith('layer:'))),
+    },
+    layers: [...next.layers, ...(previous?.layers ?? []).filter((l) => l.id.startsWith('layer:'))],
+  }
+}
+
 /** Metropolitan France, Corsica included. */
 const FRANCE_BOUNDS: LngLatBoundsLike = [
   [-5.5, 41.2],
   [10.0, 51.3],
 ]
 
-// `||`, not `??`: Compose passes an empty build arg when the variable is unset.
-const BASEMAP_STYLE_URL =
-  import.meta.env.VITE_BASEMAP_STYLE_URL ||
-  'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
 
 /** An area to zoom to; a new object means a new request, even for the same bbox. */
 export interface MapFocus {
@@ -47,36 +60,63 @@ const FALLBACK_STYLE: StyleSpecification = {
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0b1220' } }],
 }
 
+export interface Camera {
+  center: [number, number]
+  zoom: number
+}
+
 interface Props {
   layers: LayerRequest[]
   catalog: Catalog | undefined
+  basemap: BasemapId
+  /** Camera at start; absent: metropolitan France. */
+  initialCamera: Camera | undefined
+  /** A camera to jump to (restored from the history); a new object means a new jump. */
+  jumpTo: Camera | undefined
   focus: MapFocus | undefined
+  onCameraChange: (camera: Camera) => void
   onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
   onSelect: LayerEvents['onSelect']
 }
 
 type Hover = Parameters<LayerEvents['onHover']>[0]
 
-export function AtlasMap({ layers, catalog, focus, onLayerStatus, onSelect }: Props) {
+export function AtlasMap({
+  layers,
+  catalog,
+  basemap,
+  initialCamera,
+  jumpTo,
+  focus,
+  onCameraChange,
+  onLayerStatus,
+  onSelect,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap>()
   const [manager, setManager] = useState<FeatureLayerManager>()
   const [hover, setHover] = useState<Hover>(null)
   const [basemapFailed, setBasemapFailed] = useState(false)
   // The manager is created once; keep it calling the latest callbacks.
-  const callbacks = useRef({ onLayerStatus, onSelect })
+  const callbacks = useRef({ onLayerStatus, onSelect, onCameraChange })
   useEffect(() => {
-    callbacks.current = { onLayerStatus, onSelect }
+    callbacks.current = { onLayerStatus, onSelect, onCameraChange }
   })
+  // The map is created once, with the first basemap and camera.
+  const initial = useRef({ basemap, initialCamera })
 
   useEffect(() => {
     if (!container.current) return
+    const { basemap: firstBasemap, initialCamera: camera } = initial.current
     const map = new MapLibreMap({
       container: container.current,
-      style: BASEMAP_STYLE_URL,
-      bounds: FRANCE_BOUNDS,
-      fitBoundsOptions: { padding: 24 },
+      style: basemapStyle(firstBasemap),
+      ...(camera ? { center: camera.center, zoom: camera.zoom } : { bounds: FRANCE_BOUNDS, fitBoundsOptions: { padding: 24 } }),
       attributionControl: { compact: true },
+    })
+    map.on('moveend', () => {
+      const c = map.getCenter()
+      callbacks.current.onCameraChange({ center: [c.lng, c.lat], zoom: map.getZoom() })
     })
     map.addControl(new NavigationControl(), 'top-right')
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
@@ -117,6 +157,43 @@ export function AtlasMap({ layers, catalog, focus, onLayerStatus, onSelect }: Pr
   useEffect(() => {
     if (map && focus) map.fitBounds(focus.bbox, { padding: 32, maxZoom: 14, duration: 600 })
   }, [map, focus])
+
+  useEffect(() => {
+    if (map && jumpTo) map.jumpTo({ center: jumpTo.center, zoom: jumpTo.zoom })
+  }, [map, jumpTo])
+
+  // Switching basemap keeps the data layers: they are carried over into the new style.
+  const shownBasemap = useRef(basemap)
+  useEffect(() => {
+    if (!map || shownBasemap.current === basemap) return
+    shownBasemap.current = basemap
+    setBasemapFailed(false)
+
+    const switchTo = (style: string | StyleSpecification, carry: boolean) => {
+      manager?.beforeStyleSwitch()
+      map.setStyle(style, carry ? { diff: false, transformStyle: carryDataLayers } : { diff: false })
+    }
+    // A basemap that fails to load falls back to the plain background, as at start.
+    let switching = true
+    const onError = () => {
+      if (!switching) return
+      switching = false
+      setBasemapFailed(true)
+      // Not from inside MapLibre's error handling, which is still tearing the
+      // failed style down. The failed style cannot be serialized to carry the
+      // data layers over: the manager puts them back once the fallback loads.
+      setTimeout(() => switchTo(FALLBACK_STYLE, false), 0)
+    }
+    map.once('style.load', () => {
+      switching = false
+      map.off('error', onError)
+    })
+    map.on('error', onError)
+    switchTo(basemapStyle(basemap), true)
+    return () => {
+      map.off('error', onError)
+    }
+  }, [map, manager, basemap])
 
   const families = catalog?.families
   useEffect(() => {

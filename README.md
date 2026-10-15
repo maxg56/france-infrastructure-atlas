@@ -47,6 +47,23 @@ Les sources, leurs licences et leurs limites sont décrites dans
 Pour le frontend en mode dev (`pnpm dev`), Vite relaie `/api` vers
 `http://localhost:8080` (modifiable via `ATLAS_API_URL`).
 
+## Liens de vue
+
+L'état de la vue est dans l'URL, ce qui permet de la partager (bouton « Copier
+le lien de la vue ») et de naviguer avec Précédent / Suivant :
+
+| Paramètre | Contenu |
+|-----------|---------|
+| `c`, `z` | Centre (`lon,lat`) et zoom ; absents : toute la France |
+| `fond` | Fond de carte (`sombre`, `clair`, `plan-ign`, `photo-ign`) ; absent : celui du thème du lecteur |
+| `couches` | Couches actives, séparées par des virgules |
+| `f.<couche>` | Filtres : `attribut:e:v1\|v2` (valeurs), `attribut:r:min~max` (bornes), `attribut:b:1` (oui/non), séparés par `;` |
+| `region`, `dep` | Filtre territorial (codes INSEE) |
+| `sel` | Fiche ouverte (identifiant d'infrastructure) |
+
+Le thème (clair ou sombre) est une préférence du lecteur, mémorisée dans le
+navigateur et absente des liens.
+
 ## Tests
 
 Deux seams, et seulement deux :
