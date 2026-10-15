@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -67,10 +68,31 @@ type Layer struct {
 	ExportAllowed bool     `json:"exportAllowed" yaml:"exportAllowed"`
 	Filters       []Filter `json:"filters" yaml:"filters"`
 	Style         Style    `json:"style" yaml:"style"`
+	// Dedup merges records of the layer's datasets that describe the same object.
+	Dedup *Dedup `json:"-" yaml:"dedup"`
 	// Attribution is shown on the map while the layer is active.
 	Attribution string `json:"attribution,omitempty" yaml:"attribution"`
 	// Attributes lists, in order, the public attributes the detail sheet shows.
 	Attributes []DisplayAttribute `json:"attributes" yaml:"attributes"`
+}
+
+// Dedup declares how records of different datasets of a layer are found to
+// describe the same object. A record of the Prefer dataset ("primary") absorbs
+// the records of the other datasets within MaxDistanceKm that share
+// SameAttributes and, with Numeric, whose value matches: either all of them
+// together (their sum, e.g. the reactors of a plant) or the single closest
+// one, within Tolerance (a share of the larger value).
+type Dedup struct {
+	Prefer         string        `yaml:"prefer"`
+	MaxDistanceKm  float64       `yaml:"maxDistanceKm"`
+	SameAttributes []string      `yaml:"sameAttributes"`
+	Numeric        *DedupNumeric `yaml:"numeric"`
+}
+
+// DedupNumeric compares a numeric attribute.
+type DedupNumeric struct {
+	Attribute string  `yaml:"attribute"`
+	Tolerance float64 `yaml:"tolerance"`
 }
 
 // DisplayKind tells the detail sheet how to format a value.
@@ -273,6 +295,22 @@ func (c *Catalog) validate() error {
 			case DisplayText, DisplayNumber, DisplayDate:
 			default:
 				errs = append(errs, fmt.Errorf("layer %q: attribute %q has unknown kind %q", l.ID, a.Attribute, a.Kind))
+			}
+		}
+		if dd := l.Dedup; dd != nil {
+			if !slices.Contains(l.Datasets, dd.Prefer) || len(l.Datasets) < 2 {
+				errs = append(errs, fmt.Errorf("layer %q: dedup.prefer %q must be one of its datasets, and it needs two", l.ID, dd.Prefer))
+			}
+			if dd.MaxDistanceKm <= 0 || dd.MaxDistanceKm > 50 {
+				errs = append(errs, fmt.Errorf("layer %q: dedup.maxDistanceKm must be in ]0, 50]", l.ID))
+			}
+			for _, a := range dd.SameAttributes {
+				if a != "subcategory" && !attributeName.MatchString(a) {
+					errs = append(errs, fmt.Errorf("layer %q: dedup attribute %q must match %s", l.ID, a, attributeName))
+				}
+			}
+			if n := dd.Numeric; n != nil && (!attributeName.MatchString(n.Attribute) || n.Tolerance < 0 || n.Tolerance >= 1) {
+				errs = append(errs, fmt.Errorf("layer %q: dedup.numeric needs an attribute and a tolerance in [0, 1[", l.ID))
 			}
 		}
 		if colorBy := l.Style.ColorBy; colorBy != nil {

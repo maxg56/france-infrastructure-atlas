@@ -36,5 +36,39 @@
   "rank": 3,
   "of": 961,
   "scope": "Auvergne-Rhône-Alpes"
- }
+ },
+ "merged": [
+  {
+   "id": "odre-registre-production:u1",
+   "name": "CRUA5N01 - GROUPE 01",
+   "dataset": {
+    "id": "odre-registre-production",
+    "name": "Registre",
+    "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+    "license": "Licence Ouverte v2.0 (Etalab)",
+    "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+    "sourceUrl": "https://odre.opendatasoft.com",
+    "updatedAt": "2026-10-15T09:30:00Z"
+   },
+   "properties": {
+    "puissance_mw": 915
+   }
+  },
+  {
+   "id": "odre-registre-production:u2",
+   "name": "CRUA5N02 - GROUPE 02",
+   "dataset": {
+    "id": "odre-registre-production",
+    "name": "Registre",
+    "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+    "license": "Licence Ouverte v2.0 (Etalab)",
+    "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+    "sourceUrl": "https://odre.opendatasoft.com",
+    "updatedAt": "2026-10-15T09:30:00Z"
+   },
+   "properties": {
+    "puissance_mw": 915
+   }
+  }
+ ]
 }

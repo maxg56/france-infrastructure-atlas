@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { fetchInfrastructure } from '../api/client'
-import type { Catalog, InfrastructureDetail, Territories } from '../api/types'
+import type { Catalog, InfrastructureDetail, Layer, MergedRecord, Territories } from '../api/types'
 import { useApi } from '../api/useApi'
 import { formatLongDate, formatValue, ordinal } from './format'
 import { categoryLabel } from './labels'
@@ -198,6 +198,8 @@ function SheetContent({
         </p>
       )}
 
+      {detail.merged && detail.merged.length > 0 && <OtherSources layer={layer} records={detail.merged} />}
+
       <section aria-label="Source" className="border-t border-slate-800 pt-3 text-xs text-slate-400">
         <p>
           Source : {detail.dataset.publisher} — {detail.dataset.name}
@@ -219,5 +221,48 @@ function SheetContent({
         </a>
       </section>
     </>
+  )
+}
+
+/** Records of other datasets merged into this object, by dataset, with their source. */
+function OtherSources({ layer, records }: { layer: Layer | undefined; records: MergedRecord[] }) {
+  const sizeBy = layer?.style?.sizeBy
+  const sizeAttr = sizeBy && layer?.attributes?.find((a) => a.attribute === sizeBy.attribute)
+  const byDataset = new Map<string, { dataset: MergedRecord['dataset']; records: MergedRecord[] }>()
+  for (const r of records) {
+    const group = byDataset.get(r.dataset.id) ?? { dataset: r.dataset, records: [] }
+    group.records.push(r)
+    byDataset.set(r.dataset.id, group)
+  }
+  return (
+    <section aria-label="Autres sources" className="border-t border-slate-800 pt-3 text-xs text-slate-400">
+      {[...byDataset.values()].map(({ dataset, records: group }) => {
+        return (
+          <div key={dataset.id} className="mb-2">
+            <h3 className="mb-1 font-medium text-slate-300">
+              Également décrit par {dataset.publisher}
+              {group.length > 1 ? ` (${group.length} enregistrements)` : ''}
+            </h3>
+            <ul className="flex flex-col gap-0.5">
+              {group.map((r) => {
+                const size = sizeAttr && formatValue(sizeAttr, r.properties[sizeAttr.attribute])
+                return (
+                  <li key={r.id}>
+                    {r.name}
+                    {size && <span className="text-slate-500"> — {size}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="mt-1">
+              Licence :{' '}
+              <a className="text-sky-400 hover:underline" href={dataset.licenseUrl} target="_blank" rel="noopener noreferrer">
+                {dataset.license}
+              </a>
+            </p>
+          </div>
+        )
+      })}
+    </section>
   )
 }

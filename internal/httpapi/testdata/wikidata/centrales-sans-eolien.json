@@ -1,0 +1,152 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "name",
+   "point",
+   "power",
+   "types",
+   "operator",
+   "since"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1048396"
+    },
+    "name": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "centrale nucléaire de Cattenom"
+    },
+    "point": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(6.2181 49.4158)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q134447"
+    },
+    "power": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "value": "1300"
+    },
+    "operator": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "Électricité de France"
+    },
+    "since": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "value": "1991"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1129291"
+    },
+    "name": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "usine marémotrice de la Rance"
+    },
+    "point": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(-2.0237 48.6175)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q25509593,Q15911738"
+    },
+    "power": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "value": "240"
+    },
+    "operator": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "Électricité de France"
+    },
+    "since": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "value": "1966"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q900002"
+    },
+    "name": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "centrale hydroélectrique de Grand-Maison"
+    },
+    "point": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(6.1167 45.2)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q339353"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q900003"
+    },
+    "name": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "ancienne centrale de Paris"
+    },
+    "point": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(2.3 48.84)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q113377182"
+    },
+    "power": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "value": "60"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q900004"
+    },
+    "name": {
+     "type": "literal",
+     "xml:lang": "fr",
+     "value": "projet de centrale"
+    },
+    "point": {
+     "type": "literal",
+     "datatype": "http://www.opengis.net/ont/geosparql#wktLiteral",
+     "value": "Point(2.3 48.84)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q170584"
+    }
+   }
+  ]
+ }
+}

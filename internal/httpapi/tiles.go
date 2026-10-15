@@ -41,7 +41,7 @@ func (d Deps) tile(w http.ResponseWriter, r *http.Request) {
 	// The tile only changes with a new published version of the layer's
 	// datasets, or with the columns the catalog asks for: revalidation is cheap
 	// and never serves stale data.
-	versions, err := d.versions.get(r.Context(), store, layer.Datasets)
+	versions, err := d.versions.get(r.Context(), store, layer.ID, layer.Datasets)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "tile versions", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "erreur lors de la lecture de la tuile")
@@ -131,15 +131,15 @@ func newVersionCache(ttl time.Duration) *versionCache {
 	return &versionCache{ttl: ttl, entries: map[string]cachedVersions{}}
 }
 
-func (c *versionCache) get(ctx context.Context, store geo.Store, datasets []string) (string, error) {
-	k := strings.Join(datasets, ",")
+func (c *versionCache) get(ctx context.Context, store geo.Store, layer string, datasets []string) (string, error) {
+	k := layer + "|" + strings.Join(datasets, ",")
 	c.mu.Lock()
 	e, ok := c.entries[k]
 	c.mu.Unlock()
 	if ok && time.Now().Before(e.expires) {
 		return e.key, nil
 	}
-	key, err := store.PublishedVersions(ctx, datasets)
+	key, err := store.PublishedVersions(ctx, layer, datasets)
 	if err != nil {
 		return "", err
 	}

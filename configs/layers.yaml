@@ -27,12 +27,23 @@ layers:
     # Le registre compte ~8 300 installations ≥ 1 MW en métropole : on ne les
     # charge qu'à l'échelle régionale, jamais pour toute la France à chaque déplacement.
     minZoom: 6
-    datasets: [odre-registre-production]
+    datasets: [odre-registre-production, wikidata-centrales]
     exportAllowed: true
-    attribution: "Installations de production : © ODRE — Licence Ouverte"
+    attribution: "Installations de production : © ODRE — Licence Ouverte ; Wikidata (CC0)"
+    # ODRE locates installations at their commune; Wikidata places the large
+    # plants precisely. A Wikidata plant absorbs the ODRE records of the same
+    # filière within 10 km whose power matches (all its units together, or
+    # the single closest one), within 10 % — strict, so distinct installations
+    # nearby are never merged by coincidence. See docs/DATA_SOURCES.md.
+    dedup:
+      prefer: wikidata-centrales
+      maxDistanceKm: 10
+      sameAttributes: [subcategory]
+      numeric: { attribute: puissance_mw, tolerance: 0.1 }
     style:
-      # Surface du symbole proportionnelle à la puissance (plus gros groupe : ~1 700 MW).
-      sizeBy: { attribute: puissance_mw, max: 1700 }
+      # Surface du symbole proportionnelle à la puissance (centrales Wikidata
+      # entières jusqu'à ~5 500 MW, unités ODRE jusqu'à ~1 700 MW).
+      sizeBy: { attribute: puissance_mw, max: 5500 }
     filters:
       - attribute: subcategory
         label: Filière
@@ -57,6 +68,7 @@ layers:
       - { attribute: statut, label: Statut d'exploitation }
       - { attribute: date_mise_en_service, label: Mise en service, kind: date }
       - { attribute: nb_groupes, label: Nombre de groupes, kind: number }
+      - { attribute: exploitant, label: Exploitant }
 
   - id: rail-lignes
     family: ferroviaire

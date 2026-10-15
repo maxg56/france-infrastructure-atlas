@@ -163,3 +163,57 @@ raisons de sécurité publique. Conformément au PRD, l'atlas n'affiche pas ces
 tracés et n'en reconstitue pas depuis d'autres sources (anciens exports,
 OpenStreetMap) ; les jeux de postes électriques ne sont pas utilisés.
 Voir [ADR 0001](adr/0001-pas-de-trace-des-lignes-rte.md).
+
+## Centrales électriques — Wikidata
+
+Dataset `wikidata-centrales` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | Wikidata (contributeurs) |
+| Licence       | CC0 1.0 (domaine public) — aucune obligation ; l'atlas cite la source |
+| Accès         | Service SPARQL <https://query.wikidata.org/sparql>, une requête (~2 s) |
+| Couverture    | ~420 centrales situées en France avec coordonnées, ~60 % avec puissance installée |
+| Fréquence     | Hebdomadaire (base collaborative, mise à jour en continu) |
+| Import        | `worker import wikidata-centrales` |
+
+**Rôle.** Le registre ODRE place les installations au centre de leur commune ;
+Wikidata positionne précisément les grandes centrales. Les deux sources
+alimentent la couche « Installations de production ».
+
+**Filière.** Déduite des types directs de chaque centrale par une table
+explicite (centrale nucléaire, parc éolien terrestre, centrale de
+pompage-turbinage, barrage hydroélectrique…) ; en cas de plusieurs types, la
+filière la plus spécifique l'emporte (une usine marémotrice est
+« énergies marines », pas « hydraulique »). Les anciennes centrales et les
+projets sont ignorés.
+
+### Dédoublonnage ODRE ↔ Wikidata
+
+Règle déclarée dans le catalogue (`dedup` de la couche) et recalculée après
+chaque import de l'une ou l'autre source :
+
+1. Candidats : enregistrements ODRE de **même filière** à moins de **10 km**
+   d'une centrale Wikidata.
+2. Si la **somme** des puissances des candidats vaut la puissance de la
+   centrale à **10 %** près, la centrale les absorbe tous (les réacteurs ou
+   groupes d'une même centrale : Gravelines, 6 × 910 MW = 5 460 MW).
+3. Sinon, le candidat dont la puissance est la plus proche est absorbé s'il
+   est lui-même à 10 % près.
+4. Un enregistrement n'est absorbé que par la centrale la plus proche ; une
+   centrale sans puissance publiée n'absorbe rien.
+
+L'objet servi est la centrale Wikidata (position précise) ; sa fiche liste
+les enregistrements ODRE absorbés. Le nombre d'enregistrements fusionnés est
+noté dans l'ImportJob (≈ 300 en octobre 2026). La tolérance est volontairement
+stricte : deux installations proches mais distinctes ne sont jamais fusionnées
+par coïncidence de puissance — au prix de doublons résiduels quand les
+sources divergent de plus de 10 %. Les centrales fermées (date de
+dissolution ou de fin de service dans Wikidata) sont ignorées ; le
+pompage-turbinage est classé « stockage », comme dans le registre ODRE.
+
+Limites connues :
+- quand des unités sont plus proches d'une autre centrale, elles lui sont
+  attribuées sans que la règle de somme de la première soit réévaluée ;
+- le rang « dans la région » de la fiche compare des centrales entières
+  (Wikidata) et des unités (ODRE).

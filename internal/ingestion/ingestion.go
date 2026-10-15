@@ -16,6 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
 )
 
 type ValidationStatus string
@@ -78,6 +80,9 @@ type Result struct {
 	Rejected int
 	Repaired int
 	Skipped  int
+	// Merged is the number of records absorbed by dedup in the layers the
+	// source feeds, after this import.
+	Merged int
 }
 
 // PublicError is an import failure whose message can be shown to users (in
@@ -119,6 +124,7 @@ type options struct {
 	minCount  int
 	force     bool
 	startedAt time.Time
+	catalog   *catalog.Catalog
 }
 
 // Option tunes a Run.
@@ -174,6 +180,14 @@ func Run(ctx context.Context, pool *pgxpool.Pool, a Adapter, opts ...Option) (Re
 	start := time.Now()
 
 	runErr := run(ctx, pool, a, meta, o, &res)
+	if runErr == nil && o.catalog != nil {
+		merged, err := mergeLayers(ctx, pool, o.catalog, meta.ID)
+		if err != nil {
+			// The new version is published; only the merges are stale.
+			log.Error("dedup failed", "error", err)
+		}
+		res.Merged = merged
+	}
 	// Both ends of the job on the same clock (the caller's, for the scheduler).
 	finished := o.startedAt.Add(time.Since(start))
 	if err := finishJob(ctx, pool, res, finished, runErr); err != nil {
@@ -184,7 +198,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, a Adapter, opts ...Option) (Re
 		return res, runErr
 	}
 	log.Info("import succeeded", "imported", res.Imported, "rejected", res.Rejected,
-		"repaired", res.Repaired, "skipped", res.Skipped, "duration", time.Since(start))
+		"repaired", res.Repaired, "skipped", res.Skipped, "merged", res.Merged, "duration", time.Since(start))
 	return res, nil
 }
 
@@ -284,9 +298,9 @@ func finishJob(ctx context.Context, pool *pgxpool.Pool, res Result, finished tim
 	defer cancel()
 	_, err := pool.Exec(ctx, `
 		UPDATE import_jobs SET status = $2, finished_at = $8, imported = $3, rejected = $4,
-			repaired = $5, skipped = $6, errors = $7
+			repaired = $5, skipped = $6, errors = $7, merged = $9
 		WHERE id = $1`,
-		res.JobID, status, res.Imported, res.Rejected, res.Repaired, res.Skipped, errs, finished)
+		res.JobID, status, res.Imported, res.Rejected, res.Repaired, res.Skipped, errs, finished, res.Merged)
 	if err != nil {
 		return fmt.Errorf("finish import job: %w", err)
 	}

@@ -15,12 +15,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
 	"github.com/maxg56/france-infrastructure-atlas/internal/database"
 	"github.com/maxg56/france-infrastructure-atlas/internal/ingestion"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources"
@@ -73,18 +75,32 @@ func run(args []string) error {
 		return err
 	}
 
+	// The catalog's dedup rules are applied after each import.
+	cat, err := catalog.Load(envOr("ATLAS_LAYER_CATALOG", "configs/layers.yaml"))
+	if err != nil {
+		return err
+	}
+	withCatalog := func(s ingestion.Scheduled) ingestion.Scheduled {
+		s.Options = append(slices.Clone(s.Options), ingestion.WithCatalog(cat))
+		return s
+	}
+
 	switch {
 	case args[0] == "territoires" && len(args) == 1:
 		return loadTerritories(ctx, pool)
 	case args[0] == "schedule" && len(args) == 1:
-		return schedule(ctx, pool)
+		var all []ingestion.Scheduled
+		for _, s := range sources.All() {
+			all = append(all, withCatalog(s))
+		}
+		return schedule(ctx, pool, all)
 	case args[0] == "import" && (len(args) == 2 || len(args) == 3 && args[1] == "--force"):
 		id := args[len(args)-1]
 		source, ok := sources.ByID(id)
 		if !ok {
 			return fmt.Errorf("source inconnue %q (disponibles : %s)", id, strings.Join(sources.IDs(), ", "))
 		}
-		opts := source.Options
+		opts := withCatalog(source).Options
 		if len(args) == 3 {
 			opts = append(opts, ingestion.Force())
 		}
@@ -143,7 +159,7 @@ func beat() {
 
 // schedule loads the territories if needed (sources are located with them),
 // then imports due sources every tick until the context ends.
-func schedule(ctx context.Context, pool *pgxpool.Pool) error {
+func schedule(ctx context.Context, pool *pgxpool.Pool, all []ingestion.Scheduled) error {
 	slog.Info("scheduler started", "tick", tick, "sources", sources.IDs())
 	// A failed territory load is retried with a growing delay, not every tick.
 	var nextTerritories time.Time
@@ -166,7 +182,7 @@ func schedule(ctx context.Context, pool *pgxpool.Pool) error {
 			ready = true
 		}
 		if ready {
-			ingestion.RunDue(ctx, pool, sources.All(), time.Now())
+			ingestion.RunDue(ctx, pool, all, time.Now())
 		}
 		select {
 		case <-ctx.Done():
@@ -201,4 +217,11 @@ func loadTerritories(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	slog.Info("territories loaded", "edition", territories.Edition)
 	return nil
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }

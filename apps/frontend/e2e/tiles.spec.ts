@@ -105,7 +105,7 @@ test('clicking a line opens its sheet', async ({ page }) => {
   await page.mouse.click(x, y)
 
   const sheet = page.getByRole('complementary', { name: 'Détails' })
-  await expect(sheet.getByRole('heading').or(sheet.getByText('éléments à cet endroit'))).toBeVisible()
+  await expect(sheet.getByRole('heading', { level: 2 }).or(sheet.getByText('éléments à cet endroit'))).toBeVisible()
 })
 
 test('the source attribution shows while the layer is active', async ({ page }) => {

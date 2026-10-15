@@ -140,5 +140,14 @@ export interface InfrastructureDetail {
   properties: InfrastructureProperties
   dataset: DatasetInfo
   /** Rank within its région by the layer's size attribute. */
-  context?: { attribute: string; rank: number; of: number; scope: string }
+  context?: { attribute: string; rank: number; of: number; scope: string } | null
+  /** Records of other sources describing the same object (dedup). */
+  merged?: MergedRecord[]
+}
+
+export interface MergedRecord {
+  id: string
+  name: string
+  dataset: DatasetInfo
+  properties: Record<string, unknown>
 }

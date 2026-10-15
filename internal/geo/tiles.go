@@ -87,11 +87,14 @@ func (s Store) Tile(ctx context.Context, q TileQuery) ([]byte, error) {
 
 // PublishedVersions identifies the published versions of these datasets, so
 // cached content derived from them can be revalidated after an import.
-func (s Store) PublishedVersions(ctx context.Context, datasets []string) (string, error) {
+// The layer's merges count too: they change after a publication.
+func (s Store) PublishedVersions(ctx context.Context, layer string, datasets []string) (string, error) {
 	var key string
 	err := s.Pool.QueryRow(ctx, `
 		SELECT coalesce(string_agg(id || '@' || coalesce(published_version_id::text, '-') || ':' || validation_status, ',' ORDER BY id), '')
-		FROM datasets WHERE id = ANY($1)`, datasets).Scan(&key)
+			|| '|' || coalesce((SELECT md5(string_agg(absorbed_id || '>' || primary_id, ',' ORDER BY absorbed_id))
+				FROM infrastructure_merges WHERE layer = $2), '')
+		FROM datasets WHERE id = ANY($1)`, datasets, layer).Scan(&key)
 	if err != nil {
 		return "", fmt.Errorf("published versions: %w", err)
 	}

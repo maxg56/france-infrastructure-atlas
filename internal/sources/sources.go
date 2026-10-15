@@ -11,6 +11,7 @@ import (
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/odre"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/rrn"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/sncf"
+	"github.com/maxg56/france-infrastructure-atlas/internal/sources/wikidata"
 )
 
 const (
@@ -28,6 +29,8 @@ var registry = sync.OnceValue(func() []ingestion.Scheduled {
 	return []ingestion.Scheduled{
 		// Monthly registry: checked weekly.
 		{Adapter: odre.NewProductionAdapter(odre.PortalURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(5000)}},
+		// Precise positions of the large plants, merged with the registry.
+		{Adapter: wikidata.NewPlantsAdapter(wikidata.SPARQLURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(200)}},
 		// Rarely updated (last in 2022).
 		{Adapter: sncf.NewLinesAdapter(sncf.PortalURL), Every: month, Options: []ingestion.Option{ingestion.MinCount(1000)}},
 		// Updated daily, changes slowly.

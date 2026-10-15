@@ -10,7 +10,12 @@ layers:
     geometryType: point
     renderMode: features
     minZoom: 6
-    datasets: [odre-registre-production]
+    datasets: [odre-registre-production, wikidata-centrales]
+    dedup:
+      prefer: wikidata-centrales
+      maxDistanceKm: 10
+      sameAttributes: [subcategory]
+      numeric: { attribute: puissance_mw, tolerance: 0.3 }
     style:
       sizeBy: { attribute: puissance_mw, max: 1500 }
     filters:
@@ -89,3 +94,14 @@ layers:
           - { value: etat, label: État (DIR) }
           - { value: collectivite, label: Collectivité }
           - { value: autre, label: Autre }
+  - id: test-plants
+    family: test
+    label: Centrales de test
+    geometryType: point
+    renderMode: features
+    datasets: [test-plants-precise, test-plants-units]
+    dedup:
+      prefer: test-plants-precise
+      maxDistanceKm: 5
+      sameAttributes: [subcategory]
+      numeric: { attribute: puissance_mw, tolerance: 0.1 }

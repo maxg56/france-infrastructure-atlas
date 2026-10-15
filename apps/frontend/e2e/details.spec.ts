@@ -66,8 +66,12 @@ test('clicking an installation opens its sheet, with source and licence', async 
   const source = sheet.getByRole('link', { name: 'Voir la source officielle' })
   await expect(source).toHaveAttribute('href', 'https://odre.opendatasoft.com/explore/dataset/registre/')
   await expect(source).toHaveAttribute('target', '_blank')
-  await expect(sheet.getByRole('link', { name: 'Licence Ouverte v2.0 (Etalab)' })).toBeVisible()
+  await expect(sheet.getByRole('region', { name: 'Source', exact: true }).getByRole('link', { name: 'Licence Ouverte v2.0 (Etalab)' })).toBeVisible()
   await expect(sheet).toContainText('15 octobre 2026')
+  // The same plant in another source (dedup).
+  const others = sheet.getByRole('region', { name: 'Autres sources' })
+  await expect(others).toContainText('Également décrit par ODRE (RTE, Enedis et gestionnaires de réseaux) (2 enregistrements)')
+  await expect(others.getByRole('listitem')).toHaveText(['CRUA5N01 - GROUPE 01 — 915 MW', 'CRUA5N02 - GROUPE 02 — 915 MW'])
 
   await sheet.getByRole('button', { name: 'Fermer la fiche' }).click()
   await expect(sheet).toContainText('Sélectionnez un élément')

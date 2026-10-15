@@ -61,6 +61,16 @@ type Detail struct {
 	Layer   string      `json:"layer"`
 	Dataset DatasetInfo `json:"dataset"`
 	Context *Rank       `json:"context,omitempty"`
+	// Merged lists the records of other sources describing the same object.
+	Merged []MergedRecord `json:"merged"`
+}
+
+// MergedRecord is a record absorbed by dedup into the sheet's object.
+type MergedRecord struct {
+	ID         string         `json:"id"`
+	Name       string         `json:"name"`
+	Dataset    DatasetInfo    `json:"dataset"`
+	Properties map[string]any `json:"properties"`
 }
 
 // Get returns the published Infrastructure with this id. When rankBy returns a
@@ -93,6 +103,12 @@ func (s Store) Get(ctx context.Context, id string, rankBy func(layer string) str
 	d.Type = "Feature"
 	d.Geometry = []byte(geometry)
 	d.Properties = properties(attributes, name, d.Dataset.ID, subcategory, region, departement)
+
+	merged, err := s.merged(ctx, d.ID)
+	if err != nil {
+		return Detail{}, err
+	}
+	d.Merged = merged
 
 	attr := rankBy(d.Layer)
 	if v, ok := attributes[attr].(float64); ok && attr != "" && region != nil {
@@ -158,6 +174,32 @@ func (s Store) Datasets(ctx context.Context) ([]DatasetStatus, error) {
 			ds.LastImport = &job
 		}
 		out = append(out, ds)
+	}
+	return out, rows.Err()
+}
+
+// merged returns the published records absorbed into this one.
+func (s Store) merged(ctx context.Context, id string) ([]MergedRecord, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT i.id, i.name, i.attributes, d.id, d.name, d.publisher, d.license, d.license_url, d.source_url, v.imported_at
+		FROM infrastructure_merges m
+		JOIN infrastructures i ON i.id = m.absorbed_id
+		JOIN datasets d ON d.id = i.dataset_id AND d.validation_status = 'approved' AND i.version_id = d.published_version_id
+		JOIN dataset_versions v ON v.id = i.version_id
+		WHERE m.primary_id = $1
+		ORDER BY i.name, i.id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("merged records: %w", err)
+	}
+	defer rows.Close()
+	out := []MergedRecord{}
+	for rows.Next() {
+		var r MergedRecord
+		if err := rows.Scan(&r.ID, &r.Name, &r.Properties, &r.Dataset.ID, &r.Dataset.Name, &r.Dataset.Publisher,
+			&r.Dataset.License, &r.Dataset.LicenseURL, &r.Dataset.SourceURL, &r.Dataset.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
 	}
 	return out, rows.Err()
 }
