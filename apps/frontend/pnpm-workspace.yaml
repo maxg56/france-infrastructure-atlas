@@ -1,0 +1,3 @@
+# core-js (dépendance de jsPDF) n'a qu'un script d'installation publicitaire.
+allowBuilds:
+  core-js: false

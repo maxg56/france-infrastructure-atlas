@@ -79,6 +79,8 @@ interface Props {
   onCameraChange: (camera: Camera) => void
   /** The visible extent, after each move. */
   onBoundsChange?: (bbox: BBox) => void
+  /** The map once loaded (undefined once removed), for exports. */
+  onMap?: (map: MapLibreMap | undefined) => void
   onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
   onSelect: LayerEvents['onSelect']
 }
@@ -94,6 +96,7 @@ export function AtlasMap({
   focus,
   onCameraChange,
   onBoundsChange,
+  onMap,
   onLayerStatus,
   onSelect,
 }: Props) {
@@ -105,9 +108,9 @@ export function AtlasMap({
   const [announcement, setAnnouncement] = useState('')
   const [basemapFailed, setBasemapFailed] = useState(false)
   // The manager is created once; keep it calling the latest callbacks.
-  const callbacks = useRef({ onLayerStatus, onSelect, onCameraChange, onBoundsChange })
+  const callbacks = useRef({ onLayerStatus, onSelect, onCameraChange, onBoundsChange, onMap })
   useEffect(() => {
-    callbacks.current = { onLayerStatus, onSelect, onCameraChange, onBoundsChange }
+    callbacks.current = { onLayerStatus, onSelect, onCameraChange, onBoundsChange, onMap }
   })
   // The map is created once, with the first basemap and camera.
   const initial = useRef({ basemap, initialCamera })
@@ -181,6 +184,7 @@ export function AtlasMap({
       })
       setManager(layerManager)
       setMap(map)
+      callbacks.current.onMap?.(map)
     })
     return () => {
       canvas.removeEventListener('focus', onFocus)
@@ -188,6 +192,7 @@ export function AtlasMap({
       canvas.removeEventListener('pointerdown', onPointer)
       canvas.removeEventListener('keydown', onKey)
       layerManager?.destroy()
+      callbacks.current.onMap?.(undefined)
       map.remove()
       delete window.__atlasMap
     }

@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import type { Catalog, Layer } from '../api/types'
+import { imageCaption } from './mapImage'
+
+const base = { geometryType: 'point', renderMode: 'features', minZoom: 0, maxZoom: 24, exportAllowed: true, filters: [] } satisfies Partial<Layer>
+
+const rail: Layer = {
+  ...base,
+  id: 'rail',
+  family: 'fer',
+  label: 'Lignes',
+  geometryType: 'line',
+  datasets: [],
+  attribution: '© SNCF Réseau — ODbL',
+  filters: [
+    {
+      attribute: 'electrification',
+      label: 'Électrification',
+      kind: 'enum',
+      values: [
+        { value: '25kv', label: '25 kV' },
+        { value: 'aucune', label: 'Non électrifiée' },
+      ],
+    },
+  ],
+  style: { colorBy: { attribute: 'electrification', colors: [{ value: '25kv', color: '#a78bfa' }, { value: 'aucune', color: '#64748b' }] } },
+}
+const plants: Layer = { ...base, filters: [], id: 'plants', family: 'prod', label: 'Centrales', datasets: [], attribution: '© ODRE — Licence Ouverte' }
+const catalog: Catalog = {
+  families: [
+    { id: 'fer', label: 'Fer', color: '#a78bfa' },
+    { id: 'prod', label: 'Production', color: '#f5a524' },
+  ],
+  layers: [plants, rail],
+}
+
+describe('map image caption', () => {
+  it('lists the active layers with their colours, values included, and every attribution once', () => {
+    const caption = imageCaption(catalog, [rail, plants, plants], '© OpenStreetMap')
+    expect(caption.legend).toEqual([
+      { label: 'Centrales', color: '#f5a524', line: false, indent: false },
+      { label: 'Lignes', color: '#a78bfa', line: true, indent: false },
+      { label: '25 kV', color: '#a78bfa', line: true, indent: true },
+      { label: 'Non électrifiée', color: '#64748b', line: true, indent: true },
+    ])
+    expect(caption.attributions).toEqual(['© ODRE — Licence Ouverte', '© SNCF Réseau — ODbL', 'Fond de carte : © OpenStreetMap'])
+  })
+
+  it('has an empty legend without layers', () => {
+    expect(imageCaption(catalog, [], undefined)).toEqual({ legend: [], attributions: [] })
+    // The basemap is always credited.
+    expect(imageCaption(catalog, [], '© IGN').attributions).toEqual(['Fond de carte : © IGN'])
+  })
+})

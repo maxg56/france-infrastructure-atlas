@@ -32,7 +32,7 @@ ENTRYPOINT ["/bin/sh", "-c", "chown postgres:postgres /backups && exec gosu post
 FROM node:22-alpine AS frontend-build
 WORKDIR /src
 RUN npm install -g pnpm@11.9.0
-COPY apps/frontend/package.json apps/frontend/pnpm-lock.yaml ./
+COPY apps/frontend/package.json apps/frontend/pnpm-lock.yaml apps/frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY apps/frontend ./
 ARG VITE_BASEMAP_STYLE_URL

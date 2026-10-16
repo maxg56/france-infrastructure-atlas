@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { exportUrl, type ExportFormat } from '../api/client'
-import type { BBox } from '../api/types'
+import type { BBox, Catalog } from '../api/types'
 import type { LayerRequest } from '../map/featureLayers'
+import { basemapAttribution, captureMap, download } from './captureMap'
+import { imageCaption } from './mapImage'
 
 const FORMATS: [ExportFormat, string][] = [
   ['csv', 'CSV'],
@@ -15,8 +18,31 @@ const control =
  * Downloads of the active layers for the visible extent and the active
  * filters; layers whose licence forbids redistribution are greyed out.
  */
-export function ExportMenu({ requests, bbox }: { requests: LayerRequest[]; bbox: BBox | undefined }) {
+export function ExportMenu({
+  requests,
+  bbox,
+  map,
+  catalog,
+}: {
+  requests: LayerRequest[]
+  bbox: BBox | undefined
+  map: MapLibreMap | undefined
+  catalog: Catalog | undefined
+}) {
   const [open, setOpen] = useState(false)
+  const [image, setImage] = useState<'busy' | 'error'>()
+
+  const saveImage = async () => {
+    if (!map || !catalog) return
+    setImage('busy')
+    try {
+      const caption = imageCaption(catalog, requests.map((r) => r.layer), basemapAttribution(map))
+      download(await captureMap(map, caption), 'atlas-carte.png')
+      setImage(undefined)
+    } catch {
+      setImage('error')
+    }
+  }
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -60,8 +86,21 @@ export function ExportMenu({ requests, bbox }: { requests: LayerRequest[]; bbox:
           aria-label="Exporter les données"
           className="absolute top-full right-0 z-30 mt-1 w-80 max-w-[90vw] rounded border border-slate-700 bg-slate-900 p-3 text-sm shadow-xl"
         >
+          <button
+            type="button"
+            className={`${control} mb-3 w-full`}
+            disabled={!map || !catalog || image === 'busy'}
+            onClick={() => void saveImage()}
+          >
+            Image PNG de la carte
+          </button>
+          {image === 'error' && (
+            <p role="alert" className="mb-2 text-xs text-red-300">
+              Capture de la carte impossible.
+            </p>
+          )}
           <p className="mb-2 text-xs text-slate-400">
-            Objets de la zone visible, avec les filtres actifs. Chaque fichier mentionne ses sources et licences.
+            Données : objets de la zone visible, avec les filtres actifs. Chaque fichier mentionne ses sources et licences.
           </p>
           {requests.length === 0 ? (
             <p className="text-slate-400">Activez une couche pour l’exporter.</p>

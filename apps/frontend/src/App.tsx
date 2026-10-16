@@ -1,3 +1,4 @@
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchDatasets } from './api/client'
 import type { BBox, InfrastructureResult, PlaceResult, Territory } from './api/types'
@@ -34,6 +35,7 @@ export function App() {
   const [statuses, setStatuses] = useState<LayerStatuses>({})
   const [focus, setFocus] = useState<MapFocus>()
   const [bounds, setBounds] = useState<BBox>()
+  const [mapInstance, setMapInstance] = useState<MapLibreMap>()
   const wide = useMediaQuery(WIDE)
   const [drawerOpen, setDrawer] = useState(false)
   // The drawer only exists on small screens.
@@ -197,7 +199,7 @@ export function App() {
           onInfrastructure={goToInfrastructure}
           view={state.view}
           onView={(view) => update({ view })}
-          mapTools={<ExportMenu requests={requests} bbox={bounds} />}
+          mapTools={<ExportMenu requests={requests} bbox={bounds} map={mapInstance} catalog={catalogData} />}
           basemap={state.basemap}
           onBasemap={(basemap) => update({ basemap })}
           theme={theme}
@@ -246,6 +248,7 @@ export function App() {
               focus={focus}
               onCameraChange={moved}
             onBoundsChange={setBounds}
+            onMap={setMapInstance}
               onLayerStatus={setStatus}
               onSelect={select}
             />

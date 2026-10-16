@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
 import type { Catalog, Indicator, Series, StatsTerritory } from '../api/types'
 import type { ViewState } from '../state/viewState'
 import { useApi } from '../api/useApi'
 import { formatIndicatorValue, formatPeriod, withGaps } from './format'
+import { slug, summaryPdf, type Summary } from './summaryPdf'
+import { download } from '../export/captureMap'
 
 type Level = ViewState['stats']['level']
 
@@ -59,6 +62,14 @@ export function Dashboard({ catalog, level, codes, onChange, onShowOnMap }: Prop
                 Voir {single.nom} sur la carte
               </button>
             )}
+            <PdfButton
+              summary={{
+                territory: single ? single.nom : 'France métropolitaine',
+                indicators: shown(single ? single.indicators : overview.data.indicators),
+                series: single ? single.series : overview.data.series,
+                families,
+              }}
+            />
           </div>
           <FamilySections
             families={families}
@@ -428,5 +439,30 @@ function SeriesChart({ series: s, color }: { series: Series; color: string }) {
         <p className="text-xs text-slate-500">{s.limitations}</p>
       </div>
     </figure>
+  )
+}
+
+function PdfButton({ summary }: { summary: Summary }) {
+  const [state, setState] = useState<'busy' | 'error'>()
+  const save = async () => {
+    setState('busy')
+    try {
+      download(await summaryPdf(summary), `synthese-${slug(summary.territory)}.pdf`)
+      setState(undefined)
+    } catch {
+      setState('error')
+    }
+  }
+  return (
+    <>
+      <button type="button" className={control} disabled={state === 'busy'} onClick={() => void save()}>
+        Télécharger la synthèse PDF
+      </button>
+      {state === 'error' && (
+        <p role="alert" className="w-full text-xs text-red-300">
+          Synthèse PDF impossible.
+        </p>
+      )}
+    </>
   )
 }
