@@ -6,6 +6,9 @@ domaine ; le spec et les tickets sont suivis dans les issues GitHub.
 
 ## Démarrer la stack de dev
 
+`make` liste les raccourcis : `make dev`, `make import SOURCE=…`, `make check`
+(mêmes vérifications que la CI).
+
 ```sh
 cp .env.example .env    # facultatif
 docker compose -f compose.dev.yaml up --build
