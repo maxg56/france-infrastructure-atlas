@@ -29,11 +29,13 @@ type SeriesSource struct {
 // Column is a numeric field of an ODRE table.
 type Column struct{ Field, Key string }
 
-var filieres = func(prefix string, fields ...string) []Column {
-	keys := []string{"nucleaire", "thermique", "hydraulique", "eolien", "solaire", "bioenergies"}
-	cols := make([]Column, len(fields))
-	for i, f := range fields {
-		cols[i] = Column{Field: prefix + f, Key: keys[i]}
+// filieres maps each table field to its filière, by name.
+func filieres(fields map[string]string) []Column {
+	cols := make([]Column, 0, len(fields))
+	for _, key := range []string{"nucleaire", "thermique", "hydraulique", "eolien", "solaire", "bioenergies"} {
+		if f, ok := fields[key]; ok {
+			cols = append(cols, Column{Field: f, Key: key})
+		}
 	}
 	return cols
 }
@@ -43,7 +45,10 @@ var (
 	RegionalProduction = SeriesSource{
 		DatasetID: "odre-production-regionale", Name: "Production régionale annuelle par filière",
 		ODREID: "prod-region-annuelle-filiere", Series: "production-electrique", Regional: true,
-		Columns: filieres("production_", "nucleaire", "thermique", "hydraulique", "eolienne", "solaire", "bioenergies"),
+		Columns: filieres(map[string]string{
+			"nucleaire": "production_nucleaire", "thermique": "production_thermique", "hydraulique": "production_hydraulique",
+			"eolien": "production_eolienne", "solaire": "production_solaire", "bioenergies": "production_bioenergies",
+		}),
 	}
 	// RegionalConsumption is « Consommation annuelle brute régionale » (electricity, GWh, RTE).
 	RegionalConsumption = SeriesSource{
@@ -62,7 +67,10 @@ var (
 	NationalCapacity = SeriesSource{
 		DatasetID: "odre-parc-national", Name: "Parc national annuel de production par filière",
 		ODREID: "parc-prod-par-filiere", Series: "parc-installe",
-		Columns: filieres("parc_", "nucleaire", "thermique_fossile", "hydraulique", "eolien", "solaire", "bioenergie"),
+		Columns: filieres(map[string]string{
+			"nucleaire": "parc_nucleaire", "thermique": "parc_thermique_fossile", "hydraulique": "parc_hydraulique",
+			"eolien": "parc_eolien", "solaire": "parc_solaire", "bioenergies": "parc_bioenergie",
+		}),
 	}
 	// RegionalCapacity is « Parc régional annuel de production éolien et solaire » (MW).
 	RegionalCapacity = SeriesSource{

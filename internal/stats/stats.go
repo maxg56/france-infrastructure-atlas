@@ -362,8 +362,7 @@ const (
 		"Un objet sans rattachement territorial n'est compté qu'au niveau national."
 	sumLimitations    = " Somme des valeurs publiées : un objet sans valeur n'y contribue pas."
 	lengthLimitations = " Longueur géodésique (ellipsoïde WGS 84) des tracés publiés ; " +
-		"dans un territoire, seule la partie de chaque tracé à l'intérieur compte. " +
-		"Les voies parallèles d'un même tracé ne sont comptées qu'une fois."
+		"dans un territoire, seule la partie de chaque tracé à l'intérieur compte."
 	densityLimitations = " Densité : longueur rapportée à la surface du territoire (IGN Admin Express)."
 )
 

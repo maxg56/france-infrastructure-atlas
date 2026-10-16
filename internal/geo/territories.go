@@ -20,8 +20,13 @@ type Territories struct {
 	Departements []Territory `json:"departements"`
 }
 
-const bboxSQL = `round(ST_XMin(geom)::numeric, 6)::float8, round(ST_YMin(geom)::numeric, 6)::float8,
-	round(ST_XMax(geom)::numeric, 6)::float8, round(ST_YMax(geom)::numeric, 6)::float8`
+// bboxOf selects the extent of a geometry column, rounded to 6 decimals.
+func bboxOf(col string) string {
+	return fmt.Sprintf(`round(ST_XMin(%[1]s)::numeric, 6)::float8, round(ST_YMin(%[1]s)::numeric, 6)::float8,
+	round(ST_XMax(%[1]s)::numeric, 6)::float8, round(ST_YMax(%[1]s)::numeric, 6)::float8`, col)
+}
+
+var bboxSQL = bboxOf("geom")
 
 // Territories returns every région and département, ordered by code.
 func (s Store) Territories(ctx context.Context) (Territories, error) {
@@ -121,7 +126,7 @@ type InfrastructureResult struct {
 // first, then shorter names.
 func (s Store) SearchInfrastructures(ctx context.Context, q string, layers []string, limit int) ([]InfrastructureResult, error) {
 	rows, err := s.Pool.Query(ctx, `
-		SELECT i.id, i.layer, i.name, coalesce(r.nom, ''), `+strings.ReplaceAll(bboxSQL, "(geom)", "(i.geom)")+`
+		SELECT i.id, i.layer, i.name, coalesce(r.nom, ''), `+bboxOf("i.geom")+`
 		FROM (
 			SELECT i.id, i.layer, i.name, i.region, i.geom,
 				atlas_normalize(i.name) LIKE atlas_normalize($1) || '%' AS prefix

@@ -36,7 +36,10 @@ export function ExportMenu({
     if (!map || !catalog) return
     setImage('busy')
     try {
-      const caption = imageCaption(catalog, requests.map((r) => r.layer), basemapAttribution(map))
+      // Only the layers drawn at this zoom appear in the image.
+      const zoom = map.getZoom()
+      const shown = requests.map((r) => r.layer).filter((l) => zoom >= l.minZoom && zoom <= l.maxZoom)
+      const caption = imageCaption(catalog, shown, basemapAttribution(map))
       download(await captureMap(map, caption), 'atlas-carte.png')
       setImage(undefined)
     } catch {

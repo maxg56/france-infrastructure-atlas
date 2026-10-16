@@ -1,5 +1,5 @@
 import type { Catalog, Indicator, Series, StatSource } from '../api/types'
-import { formatIndicatorValue, formatPeriod } from './format'
+import { formatIndicatorValue, formatPeriod, withGaps } from './format'
 
 export interface Summary {
   territory: string
@@ -77,6 +77,7 @@ export async function summaryPdf(s: Summary): Promise<Blob> {
       write(`${sr.label} (${sr.unit}) : ${formatPeriod(sr.period)}`, 11, '#0f172a', 'bold')
       if (last) write(`Dernière valeur publiée (${last.period}) : ${value(last.value, sr.unit)}`, 9)
       write(sr.limitations, 8, '#475569')
+      if (sr.points.length > 1) curve(sr, s.families.find((f) => f.id === sr.family)?.color ?? '#475569')
       y += 2
     }
   }
@@ -91,6 +92,28 @@ export async function summaryPdf(s: Summary): Promise<Blob> {
     write(`Licence : ${src.license} (${src.licenseUrl}) · ${src.sourceUrl}`, 8, '#475569')
   }
   return doc.output('blob')
+
+  /** The series as a line, years on the x axis; a missing year is a gap. */
+  function curve(sr: Series, color: string) {
+    const h = 30
+    room(h + 8)
+    const points = withGaps(sr.points)
+    const values = points.flatMap((p) => (p.value === null ? [] : [p.value]))
+    const max = Math.max(...values)
+    const x = (i: number) => left + 2 + (i / Math.max(1, points.length - 1)) * (width - 30)
+    const yOf = (v: number) => y + h - (v / max) * h
+    doc.setDrawColor('#cbd5e1').setLineWidth(0.2).line(left + 2, y + h, left + width - 28, y + h)
+    doc.setDrawColor(color).setLineWidth(0.6)
+    points.forEach((p, i) => {
+      const prev = points[i - 1]
+      if (prev && prev.value !== null && p.value !== null) doc.line(x(i - 1), yOf(prev.value), x(i), yOf(p.value))
+    })
+    doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor('#475569')
+    doc.text(points[0]?.period ?? '', left + 2, y + h + 4)
+    doc.text(points.at(-1)?.period ?? '', x(points.length - 1), y + h + 4, { align: 'right' })
+    doc.text(value(max, sr.unit), left + width - 26, y + 2)
+    y += h + 7
+  }
 
   /** A horizontal bar chart of a breakdown. */
   function bars(parts: { label: string; value: number }[], unit: string, color: string) {

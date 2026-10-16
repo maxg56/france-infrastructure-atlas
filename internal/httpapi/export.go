@@ -81,7 +81,8 @@ func (d Deps) export(w http.ResponseWriter, r *http.Request) {
 		if page.NextCursor == nil {
 			break
 		}
-		q.After, _ = geo.DecodeCursor(*page.NextCursor)
+		// The cursor is the last id of the page.
+		q.After = page.Features[len(page.Features)-1].ID
 	}
 
 	if format == "geojson" {
@@ -109,11 +110,11 @@ func (d Deps) export(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func isODbL(sources []exportSource) bool {
-	return slices.ContainsFunc(sources, func(s exportSource) bool {
-		return s.License == "ODbL" || s.LicenseURL == "https://opendatacommons.org/licenses/odbl/"
-	})
+func (s exportSource) odbl() bool {
+	return s.License == "ODbL" || s.LicenseURL == "https://opendatacommons.org/licenses/odbl/"
 }
+
+func isODbL(sources []exportSource) bool { return slices.ContainsFunc(sources, exportSource.odbl) }
 
 // exportAttributes are the public attributes written as CSV columns: those
 // of the detail sheet, then the filtered ones.
@@ -144,7 +145,8 @@ func writeCSV(w http.ResponseWriter, layer catalog.Layer, features []geo.Feature
 	}
 	header = append(header, attrs...)
 	header = append(header, "source", "licence", "url_source", "attribution")
-	if isODbL(slices.Collect(maps.Values(sources))) {
+	odbl := isODbL(slices.Collect(maps.Values(sources)))
+	if odbl {
 		header = append(header, "mention_licence")
 	}
 	cw := csv.NewWriter(w)
@@ -153,7 +155,7 @@ func writeCSV(w http.ResponseWriter, layer catalog.Layer, features []geo.Feature
 	}
 	for _, f := range features {
 		p := f.Properties
-		row := []string{f.ID, text(p["name"]), text(p["subcategory"]), text(p["region"]), text(p["departement"])}
+		row := []string{f.ID, cellText(p["name"]), cellText(p["subcategory"]), cellText(p["region"]), cellText(p["departement"])}
 		if point {
 			var g struct {
 				Coordinates []float64 `json:"coordinates"`
@@ -161,20 +163,20 @@ func writeCSV(w http.ResponseWriter, layer catalog.Layer, features []geo.Feature
 			_ = json.Unmarshal(f.Geometry, &g)
 			lon, lat := "", ""
 			if len(g.Coordinates) == 2 {
-				lon, lat = text(g.Coordinates[0]), text(g.Coordinates[1])
+				lon, lat = cellText(g.Coordinates[0]), cellText(g.Coordinates[1])
 			}
 			row = append(row, lon, lat)
 		} else {
 			row = append(row, string(f.Geometry))
 		}
 		for _, a := range attrs {
-			row = append(row, text(p[a]))
+			row = append(row, cellText(p[a]))
 		}
-		s := sources[text(p["dataset"])]
+		s := sources[cellText(p["dataset"])]
 		row = append(row, s.Publisher+" — "+s.Name, s.License, s.SourceURL, layer.Attribution)
-		if len(row) < len(header) {
+		if odbl {
 			notice := ""
-			if s.License == "ODbL" {
+			if s.odbl() {
 				notice = odblNotice
 			}
 			row = append(row, notice)
@@ -187,7 +189,8 @@ func writeCSV(w http.ResponseWriter, layer catalog.Layer, features []geo.Feature
 	return cw.Error()
 }
 
-func text(v any) string {
+// cellText writes a property value in a CSV cell.
+func cellText(v any) string {
 	switch x := v.(type) {
 	case nil:
 		return ""

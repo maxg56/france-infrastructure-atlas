@@ -22,14 +22,17 @@ export async function captureMap(map: MapLibreMap, caption: ImageCaption): Promi
   const ratio = source.width / Math.max(1, source.clientWidth)
   const line = Math.round(18 * ratio)
   const pad = Math.round(12 * ratio)
-  const rows = caption.legend.length + caption.attributions.length + (caption.legend.length > 0 ? 1 : 0)
-  const band = rows === 0 ? 0 : pad * 2 + rows * line
-
   const canvas = document.createElement('canvas')
-  canvas.width = source.width
-  canvas.height = source.height + band
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('canvas 2D indisponible')
+  const smallFont = `${Math.round(11 * ratio)}px system-ui, sans-serif`
+  // Attributions wrap to the image width (narrow screens).
+  ctx.font = smallFont
+  const attributionLines = caption.attributions.flatMap((t) => wrap(ctx, t, source.width - 2 * pad))
+  const rows = caption.legend.length + attributionLines.length + (caption.legend.length > 0 ? 1 : 0)
+  const band = rows === 0 ? 0 : pad * 2 + rows * line
+  canvas.width = source.width
+  canvas.height = source.height + band
 
   // The WebGL drawing buffer is only readable during the frame that drew it.
   await new Promise<void>((resolve) => {
@@ -59,9 +62,9 @@ export async function captureMap(map: MapLibreMap, caption: ImageCaption): Promi
     y += line
   }
   if (caption.legend.length > 0) y += line
-  ctx.font = `${Math.round(11 * ratio)}px system-ui, sans-serif`
+  ctx.font = smallFont
   ctx.fillStyle = '#94a3b8'
-  for (const text of caption.attributions) {
+  for (const text of attributionLines) {
     ctx.fillText(text, pad, y)
     y += line
   }
@@ -75,6 +78,21 @@ export async function captureMap(map: MapLibreMap, caption: ImageCaption): Promi
     Copyright: caption.attributions.join(' ; '),
   })
   return new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })
+}
+
+/** Splits text into lines that fit width, at spaces. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = []
+  let current = ''
+  for (const word of text.split(' ')) {
+    const next = current ? `${current} ${word}` : word
+    if (current && ctx.measureText(next).width > width) {
+      lines.push(current)
+      current = word
+    } else current = next
+  }
+  if (current) lines.push(current)
+  return lines
 }
 
 /** Saves a blob under a file name, through a temporary link. */
