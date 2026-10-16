@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchDatasets } from './api/client'
-import type { InfrastructureResult, PlaceResult, Territory } from './api/types'
+import type { BBox, InfrastructureResult, PlaceResult, Territory } from './api/types'
 import { useApi } from './api/useApi'
 import { DetailsPanel, type Selection } from './details/DetailsPanel'
+import { ExportMenu } from './export/ExportMenu'
 import { type LayerFilterValues, toMapLibreFilter, toQueryParams } from './layers/filters'
 import { LayerPanel } from './layers/LayerPanel'
 import type { LayerStatus, LayerStatuses } from './layers/status'
@@ -32,6 +33,7 @@ export function App() {
   const datasets = useApi(fetchDatasets)
   const [statuses, setStatuses] = useState<LayerStatuses>({})
   const [focus, setFocus] = useState<MapFocus>()
+  const [bounds, setBounds] = useState<BBox>()
   const wide = useMediaQuery(WIDE)
   const [drawerOpen, setDrawer] = useState(false)
   // The drawer only exists on small screens.
@@ -195,6 +197,7 @@ export function App() {
           onInfrastructure={goToInfrastructure}
           view={state.view}
           onView={(view) => update({ view })}
+          mapTools={<ExportMenu requests={requests} bbox={bounds} />}
           basemap={state.basemap}
           onBasemap={(basemap) => update({ basemap })}
           theme={theme}
@@ -242,6 +245,7 @@ export function App() {
               jumpTo={jumpTo}
               focus={focus}
               onCameraChange={moved}
+            onBoundsChange={setBounds}
               onLayerStatus={setStatus}
               onSelect={select}
             />

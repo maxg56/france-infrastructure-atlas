@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import type { InfrastructureResult, PlaceResult } from '../api/types'
 import { BASEMAPS } from '../map/basemaps'
 import type { Theme } from '../state/theme'
@@ -12,6 +12,8 @@ interface Props {
   onPlace: (place: PlaceResult) => void
   onInfrastructure: (infrastructure: InfrastructureResult) => void
   view: ViewState['view']
+  /** Map-only tools (export…). */
+  mapTools?: ReactNode
   onView: (view: ViewState['view']) => void
   basemap: BasemapId
   onBasemap: (basemap: BasemapId) => void
@@ -22,7 +24,7 @@ interface Props {
 const control =
   'rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200 hover:border-slate-500 focus:border-sky-500 focus:outline-none'
 
-export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastructure, view, onView, basemap, onBasemap, theme, onTheme }: Props) {
+export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastructure, view, onView, mapTools, basemap, onBasemap, theme, onTheme }: Props) {
   const [copied, setCopied] = useState<'ok' | 'error'>()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -96,6 +98,7 @@ export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastr
           <span className="lg:hidden">Clair</span>
           <span className="hidden lg:inline">Thème clair</span>
         </button>
+        {view === 'carte' && mapTools}
         <button type="button" className={control} aria-label="Copier le lien de la vue" onClick={() => void copyLink()}>
           <span className="lg:hidden">Lien</span>
           <span className="hidden lg:inline">Copier le lien de la vue</span>

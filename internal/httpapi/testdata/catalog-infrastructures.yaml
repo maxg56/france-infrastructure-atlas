@@ -12,6 +12,8 @@ layers:
     renderMode: features
     minZoom: 6
     datasets: [odre-registre-production, wikidata-centrales]
+    exportAllowed: true
+    attribution: "Installations : © ODRE — Licence Ouverte"
     stats: { countUnit: installations, limitations: "Installations de 1 MW et plus." }
     dedup:
       prefer: wikidata-centrales

@@ -77,6 +77,8 @@ interface Props {
   jumpTo: Camera | undefined
   focus: MapFocus | undefined
   onCameraChange: (camera: Camera) => void
+  /** The visible extent, after each move. */
+  onBoundsChange?: (bbox: BBox) => void
   onLayerStatus: (layerId: string, status: LayerStatus | undefined) => void
   onSelect: LayerEvents['onSelect']
 }
@@ -91,6 +93,7 @@ export function AtlasMap({
   jumpTo,
   focus,
   onCameraChange,
+  onBoundsChange,
   onLayerStatus,
   onSelect,
 }: Props) {
@@ -102,9 +105,9 @@ export function AtlasMap({
   const [announcement, setAnnouncement] = useState('')
   const [basemapFailed, setBasemapFailed] = useState(false)
   // The manager is created once; keep it calling the latest callbacks.
-  const callbacks = useRef({ onLayerStatus, onSelect, onCameraChange })
+  const callbacks = useRef({ onLayerStatus, onSelect, onCameraChange, onBoundsChange })
   useEffect(() => {
-    callbacks.current = { onLayerStatus, onSelect, onCameraChange }
+    callbacks.current = { onLayerStatus, onSelect, onCameraChange, onBoundsChange }
   })
   // The map is created once, with the first basemap and camera.
   const initial = useRef({ basemap, initialCamera })
@@ -118,10 +121,16 @@ export function AtlasMap({
       ...(camera ? { center: camera.center, zoom: camera.zoom } : { bounds: FRANCE_BOUNDS, fitBoundsOptions: { padding: 24 } }),
       attributionControl: { compact: true },
     })
+    const reportBounds = () => {
+      const b = map.getBounds()
+      callbacks.current.onBoundsChange?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])
+    }
     map.on('moveend', () => {
       const c = map.getCenter()
       callbacks.current.onCameraChange({ center: [c.lng, c.lat], zoom: map.getZoom() })
+      reportBounds()
     })
+    map.once('load', reportBounds)
     map.addControl(new NavigationControl(), 'top-right')
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
     window.__atlasMap = map

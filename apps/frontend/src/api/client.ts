@@ -125,3 +125,12 @@ export async function fetchStatsRegions(signal?: AbortSignal): Promise<StatsTerr
 export async function fetchStatsDepartements(signal?: AbortSignal): Promise<StatsTerritory[]> {
   return (await getJSON<{ departements: StatsTerritory[] }>('/api/v1/stats/departements', signal)).departements
 }
+
+export type ExportFormat = 'csv' | 'geojson'
+
+/** The download URL of a layer's objects in a bbox, with the given filters. */
+export function exportUrl(layer: string, format: ExportFormat, bbox: readonly number[] | undefined, params: QueryParams): string {
+  const p = new URLSearchParams({ ...params, layer, format })
+  if (bbox) p.set('bbox', bbox.map((v) => v.toFixed(5)).join(','))
+  return `/api/v1/export?${p}`
+}
