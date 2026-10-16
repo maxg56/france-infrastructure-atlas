@@ -17,6 +17,8 @@ export interface ViewState {
   territory: { region?: string; departement?: string }
   /** The infrastructure whose sheet is open (undefined: none). */
   selected?: string | undefined
+  /** Territories shown by the dashboard (none: the whole of France). */
+  stats: { level: 'region' | 'departement'; codes: string[] }
 }
 
 export const BASEMAP_IDS = ['sombre', 'clair', 'plan-ign', 'photo-ign'] as const
@@ -28,6 +30,7 @@ export const DEFAULT_VIEW: ViewState = {
   layers: [],
   filters: {},
   territory: {},
+  stats: { level: 'region', codes: [] },
 }
 
 const identifier = /^[a-z][a-z0-9_]*$/
@@ -95,13 +98,22 @@ export function serializeView(state: ViewState, basemapDefault: BasemapId = DEFA
   if (state.territory.region) p.set('region', state.territory.region)
   if (state.territory.departement) p.set('dep', state.territory.departement)
   if (state.selected) p.set('sel', state.selected)
+  if (state.stats.level !== 'region') p.set('niveau', 'dep')
+  if (state.stats.codes.length > 0) p.set('cmp', state.stats.codes.join(','))
   return p.toString()
 }
 
 /** The view a URL query describes; anything malformed falls back to the default. */
 export function parseView(query: string, basemapDefault: BasemapId = DEFAULT_VIEW.basemap): ViewState {
   const p = new URLSearchParams(query)
-  const state: ViewState = { ...DEFAULT_VIEW, basemap: basemapDefault, layers: [], filters: {}, territory: {} }
+  const state: ViewState = {
+    ...DEFAULT_VIEW,
+    basemap: basemapDefault,
+    layers: [],
+    filters: {},
+    territory: {},
+    stats: { level: p.get('niveau') === 'dep' ? 'departement' : 'region', codes: [] },
+  }
 
   if (p.get('v') === 'dashboard') state.view = 'dashboard'
 
@@ -144,5 +156,7 @@ export function parseView(query: string, basemapDefault: BasemapId = DEFAULT_VIE
 
   const selected = p.get('sel')
   if (selected) state.selected = selected
+
+  state.stats.codes = [...new Set((p.get('cmp') ?? '').split(',').filter((c) => territoryCode.test(c)))]
   return state
 }

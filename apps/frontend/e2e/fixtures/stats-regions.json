@@ -1,0 +1,204 @@
+{
+ "regions": [
+  {
+   "code": "53",
+   "nom": "Bretagne",
+   "indicators": [
+    {
+     "id": "production-installations:count",
+     "layer": "production-installations",
+     "family": "production",
+     "label": "Installations de production",
+     "value": 410,
+     "unit": "installations",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "odre-registre-production",
+       "name": "Registre national des installations de production et de stockage d'électricité",
+       "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+       "license": "Licence Ouverte v2.0 (Etalab)",
+       "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+       "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/registre/"
+      }
+     ],
+     "limitations": "Installations de 1 MW et plus.",
+     "breakdown": [
+      {
+       "key": "nucleaire",
+       "label": "Nucléaire",
+       "value": 0
+      },
+      {
+       "key": "hydraulique",
+       "label": "Hydraulique",
+       "value": 30
+      },
+      {
+       "key": "eolien",
+       "label": "Éolien",
+       "value": 380
+      }
+     ]
+    },
+    {
+     "id": "production-installations:puissance_mw",
+     "layer": "production-installations",
+     "family": "production",
+     "label": "Puissance installée",
+     "value": 1520,
+     "unit": "MW",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "odre-registre-production",
+       "name": "Registre national des installations de production et de stockage d'électricité",
+       "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+       "license": "Licence Ouverte v2.0 (Etalab)",
+       "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+       "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/registre/"
+      }
+     ],
+     "limitations": "Installations de 1 MW et plus.",
+     "breakdown": [
+      {
+       "key": "nucleaire",
+       "label": "Nucléaire",
+       "value": 0
+      },
+      {
+       "key": "hydraulique",
+       "label": "Hydraulique",
+       "value": 40
+      },
+      {
+       "key": "eolien",
+       "label": "Éolien",
+       "value": 1480
+      }
+     ]
+    },
+    {
+     "id": "gares:count",
+     "layer": "gares",
+     "family": "ferroviaire",
+     "label": "Gares de voyageurs",
+     "value": 210,
+     "unit": "gares",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-gares",
+       "name": "Gares de voyageurs",
+       "publisher": "SNCF Gares & Connexions",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/gares-de-voyageurs/"
+      }
+     ],
+     "limitations": "Gares SNCF uniquement."
+    }
+   ]
+  },
+  {
+   "code": "84",
+   "nom": "Auvergne-Rhône-Alpes",
+   "indicators": [
+    {
+     "id": "production-installations:count",
+     "layer": "production-installations",
+     "family": "production",
+     "label": "Installations de production",
+     "value": 1290,
+     "unit": "installations",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "odre-registre-production",
+       "name": "Registre national des installations de production et de stockage d'électricité",
+       "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+       "license": "Licence Ouverte v2.0 (Etalab)",
+       "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+       "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/registre/"
+      }
+     ],
+     "limitations": "Installations de 1 MW et plus.",
+     "breakdown": [
+      {
+       "key": "nucleaire",
+       "label": "Nucléaire",
+       "value": 14
+      },
+      {
+       "key": "hydraulique",
+       "label": "Hydraulique",
+       "value": 700
+      },
+      {
+       "key": "eolien",
+       "label": "Éolien",
+       "value": 120
+      }
+     ]
+    },
+    {
+     "id": "production-installations:puissance_mw",
+     "layer": "production-installations",
+     "family": "production",
+     "label": "Puissance installée",
+     "value": 26600,
+     "unit": "MW",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "odre-registre-production",
+       "name": "Registre national des installations de production et de stockage d'électricité",
+       "publisher": "ODRE (RTE, Enedis et gestionnaires de réseaux)",
+       "license": "Licence Ouverte v2.0 (Etalab)",
+       "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+       "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/registre/"
+      }
+     ],
+     "limitations": "Installations de 1 MW et plus.",
+     "breakdown": [
+      {
+       "key": "nucleaire",
+       "label": "Nucléaire",
+       "value": 13630
+      },
+      {
+       "key": "hydraulique",
+       "label": "Hydraulique",
+       "value": 11500
+      },
+      {
+       "key": "eolien",
+       "label": "Éolien",
+       "value": 1470
+      }
+     ]
+    },
+    {
+     "id": "gares:count",
+     "layer": "gares",
+     "family": "ferroviaire",
+     "label": "Gares de voyageurs",
+     "value": 420,
+     "unit": "gares",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-gares",
+       "name": "Gares de voyageurs",
+       "publisher": "SNCF Gares & Connexions",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/gares-de-voyageurs/"
+      }
+     ],
+     "limitations": "Gares SNCF uniquement."
+    }
+   ]
+  }
+ ]
+}

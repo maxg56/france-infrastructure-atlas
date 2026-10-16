@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchDatasets } from './api/client'
 import type { InfrastructureResult, PlaceResult, Territory } from './api/types'
 import { useApi } from './api/useApi'
@@ -16,6 +16,9 @@ import { useMediaQuery, WIDE } from './state/useMediaQuery'
 import { useTheme } from './state/theme'
 import { useViewState } from './state/useViewState'
 import type { BasemapId } from './state/viewState'
+
+// Charts are only loaded with the dashboard.
+const Dashboard = lazy(() => import('./dashboard/Dashboard').then((m) => ({ default: m.Dashboard })))
 
 /** Metropolitan France, Corsica included. */
 const FRANCE: MapFocus = { bbox: [-5.5, 41.2, 10.0, 51.3] }
@@ -87,6 +90,17 @@ export function App() {
     [update],
   )
   const moved = useCallback((camera: Camera) => replace({ camera }), [replace])
+
+  const regionsList = territories.status === 'ready' ? territories.data.regions : undefined
+  // From the dashboard to the map, centred on a région.
+  const showOnMap = useCallback(
+    (code: string) => {
+      const region = regionsList?.find((r) => r.code === code)
+      update({ view: 'carte' })
+      if (region) setFocus({ bbox: region.bbox })
+    },
+    [regionsList, update],
+  )
 
   const changeTheme = useCallback(
     (next: 'sombre' | 'clair') => {
@@ -178,52 +192,67 @@ export function App() {
           onLayers={() => setDrawer((d) => !d)}
           onPlace={goToPlace}
           onInfrastructure={goToInfrastructure}
+          view={state.view}
+          onView={(view) => update({ view })}
           basemap={state.basemap}
           onBasemap={(basemap) => update({ basemap })}
           theme={theme}
           onTheme={changeTheme}
         />
       </div>
-      <main className="relative flex min-h-0 flex-1">
-        <LayerPanel
-          state={catalog}
-          active={active}
-          statuses={statuses}
-          onToggle={toggle}
-          filters={state.filters}
-          onFilter={setLayerFilters}
-          datasets={datasets.status === 'ready' ? datasets.data : []}
-          territories={territories}
-          territory={state.territory}
-          onTerritory={chooseTerritory}
-          open={drawer}
-          wide={wide}
-          onClose={closeDrawer}
-        />
-        {drawer && (
-          <div aria-hidden className="fixed inset-0 z-[25] bg-slate-950/60 lg:hidden" onClick={closeDrawer} />
-        )}
-        <div className="contents" inert={drawer}>
-          <AtlasMap
-            layers={requests}
-            catalog={catalogData}
-            basemap={state.basemap}
-            initialCamera={state.camera}
-            jumpTo={jumpTo}
-            focus={focus}
-            onCameraChange={moved}
-            onLayerStatus={setStatus}
-            onSelect={select}
+      {state.view === 'dashboard' ? (
+        <main className="flex min-h-0 flex-1">
+          <Suspense fallback={<p role="status" className="p-6 text-sm text-slate-400">Chargement du dashboard…</p>}>
+            <Dashboard
+              catalog={catalogData}
+              region={state.stats.codes[0]}
+              onRegion={(code) => update({ stats: { level: 'region', codes: code ? [code] : [] } })}
+              onShowOnMap={showOnMap}
+            />
+          </Suspense>
+        </main>
+      ) : (
+        <main className="relative flex min-h-0 flex-1">
+          <LayerPanel
+            state={catalog}
+            active={active}
+            statuses={statuses}
+            onToggle={toggle}
+            filters={state.filters}
+            onFilter={setLayerFilters}
+            datasets={datasets.status === 'ready' ? datasets.data : []}
+            territories={territories}
+            territory={state.territory}
+            onTerritory={chooseTerritory}
+            open={drawer}
+            wide={wide}
+            onClose={closeDrawer}
           />
-          <DetailsPanel
-            selection={selection}
-            catalog={catalogData}
-            territories={territoryData}
-            onChoose={(chosen) => update({ selected: chosen })}
-            onClose={closeSheet}
-          />
-        </div>
-      </main>
+          {drawer && (
+            <div aria-hidden className="fixed inset-0 z-[25] bg-slate-950/60 lg:hidden" onClick={closeDrawer} />
+          )}
+          <div className="contents" inert={drawer}>
+            <AtlasMap
+              layers={requests}
+              catalog={catalogData}
+              basemap={state.basemap}
+              initialCamera={state.camera}
+              jumpTo={jumpTo}
+              focus={focus}
+              onCameraChange={moved}
+              onLayerStatus={setStatus}
+              onSelect={select}
+            />
+            <DetailsPanel
+              selection={selection}
+              catalog={catalogData}
+              territories={territoryData}
+              onChoose={(chosen) => update({ selected: chosen })}
+              onClose={closeSheet}
+            />
+          </div>
+        </main>
+      )}
     </div>
   )
 }

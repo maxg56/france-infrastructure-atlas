@@ -74,6 +74,16 @@ type Layer struct {
 	Attribution string `json:"attribution,omitempty" yaml:"attribution"`
 	// Attributes lists, in order, the public attributes the detail sheet shows.
 	Attributes []DisplayAttribute `json:"attributes" yaml:"attributes"`
+	// Stats describes the layer's dashboard indicators.
+	Stats LayerStats `json:"-" yaml:"stats"`
+}
+
+// LayerStats words the layer's dashboard indicators.
+type LayerStats struct {
+	// CountUnit names what the layer counts ("installations", "gares"); default "objets".
+	CountUnit string `yaml:"countUnit"`
+	// Limitations tells what the figures leave out (scope, thresholds…).
+	Limitations string `yaml:"limitations"`
 }
 
 // Dedup declares how records of different datasets of a layer are found to

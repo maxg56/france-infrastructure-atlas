@@ -11,6 +11,7 @@ layers:
     renderMode: features
     minZoom: 6
     datasets: [odre-registre-production, wikidata-centrales]
+    stats: { countUnit: installations, limitations: "Installations de 1 MW et plus." }
     dedup:
       prefer: wikidata-centrales
       maxDistanceKm: 10

@@ -29,6 +29,7 @@ type lastImport struct {
 type datasetStatus struct {
 	ID         string      `json:"id"`
 	Published  bool        `json:"published"`
+	UpdatedAt  time.Time   `json:"updatedAt"`
 	LastImport *lastImport `json:"lastImport"`
 }
 

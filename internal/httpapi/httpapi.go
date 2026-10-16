@@ -38,6 +38,8 @@ func New(d Deps) http.Handler {
 	get(mux, "/api/v1/tiles/{layer}/{z}/{x}/{y}", d.tile)
 	get(mux, "/api/v1/regions", d.regions)
 	get(mux, "/api/v1/search", d.search)
+	get(mux, "/api/v1/stats/overview", d.statsOverview)
+	get(mux, "/api/v1/stats/regions", d.statsRegions)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "route inconnue : "+r.Method+" "+r.URL.Path)
 	})

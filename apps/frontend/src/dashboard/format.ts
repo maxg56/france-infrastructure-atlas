@@ -1,0 +1,30 @@
+const shortDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeZone: 'UTC' })
+const monthYear = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+function formatPoint(s: string): string {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  if (day) return shortDate.format(new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]))))
+  const month = /^(\d{4})-(\d{2})$/.exec(s)
+  if (month) return monthYear.format(new Date(Date.UTC(Number(month[1]), Number(month[2]) - 1, 1)))
+  return s
+}
+
+/**
+ * The reference period of an indicator (ISO 8601): a date is the state of
+ * the data on that day, a year a yearly figure, "a/b" an interval.
+ */
+export function formatPeriod(period: string): string {
+  const [start, end] = period.split('/')
+  if (start !== undefined && end !== undefined) return `${formatPoint(start)} – ${formatPoint(end)}`
+  if (/^\d{4}$/.test(period)) return `Année ${period}`
+  if (/^\d{4}-\d{2}-\d{2}$/.test(period)) return `État au ${formatPoint(period)}`
+  return formatPoint(period)
+}
+
+const large = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+const small = new Intl.NumberFormat('fr-FR', { maximumSignificantDigits: 3 })
+
+/** A figure in French: whole above 100, three significant digits below. */
+export function formatIndicatorValue(value: number): string {
+  return Math.abs(value) >= 100 ? large.format(value) : small.format(value)
+}

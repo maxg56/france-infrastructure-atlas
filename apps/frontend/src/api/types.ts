@@ -166,3 +166,35 @@ export interface MergedRecord {
   dataset: DatasetInfo
   properties: Record<string, unknown>
 }
+
+/** A Dataset an indicator is computed from. */
+export interface StatSource {
+  id: string
+  name: string
+  publisher: string
+  license: string
+  licenseUrl: string
+  sourceUrl: string
+}
+
+/** One figure of the dashboard. */
+export interface Indicator {
+  id: string
+  layer: string
+  family: string
+  label: string
+  value: number
+  unit: string
+  /** ISO 8601: a date (state of the data), a year, or an interval "a/b". */
+  period: string
+  sources: StatSource[]
+  limitations: string
+  /** The value by subcategory, in catalog order. */
+  breakdown?: { key: string; label: string; value: number }[]
+}
+
+export interface StatsTerritory {
+  code: string
+  nom: string
+  indicators: Indicator[]
+}

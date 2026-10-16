@@ -19,6 +19,7 @@ const full: ViewState = {
   },
   territory: { region: '84', departement: '69' },
   selected: 'odre-registre-production:17W100P100P0291B',
+  stats: { level: 'departement', codes: ['69', '2A'] },
 }
 
 describe('view state in the URL', () => {
@@ -59,5 +60,11 @@ describe('view state in the URL', () => {
     expect(parseView('c=,&z=5').camera).toBeUndefined()
     expect(parseView('c=4,45&z=').camera).toBeUndefined()
     expect(parseView('couches=a&f.a=subcategory:&f.b=x:1').filters).toEqual({})
+  })
+
+  it('keeps the dashboard territories, valid codes only, without duplicates', () => {
+    expect(parseView('v=dashboard&cmp=84,53,84,xx').stats).toEqual({ level: 'region', codes: ['84', '53'] })
+    expect(parseView('niveau=dep&cmp=07').stats).toEqual({ level: 'departement', codes: ['07'] })
+    expect(new URLSearchParams(serializeView({ ...DEFAULT_VIEW, stats: { level: 'region', codes: ['53'] } })).toString()).toBe('cmp=53')
   })
 })

@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { InfrastructureResult, PlaceResult } from '../api/types'
 import { BASEMAPS } from '../map/basemaps'
 import type { Theme } from '../state/theme'
-import type { BasemapId } from '../state/viewState'
+import type { BasemapId, ViewState } from '../state/viewState'
 import { Search } from './Search'
 
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
   onLayers: () => void
   onPlace: (place: PlaceResult) => void
   onInfrastructure: (infrastructure: InfrastructureResult) => void
+  view: ViewState['view']
+  onView: (view: ViewState['view']) => void
   basemap: BasemapId
   onBasemap: (basemap: BasemapId) => void
   theme: Theme
@@ -20,7 +22,7 @@ interface Props {
 const control =
   'rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200 hover:border-slate-500 focus:border-sky-500 focus:outline-none'
 
-export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastructure, basemap, onBasemap, theme, onTheme }: Props) {
+export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastructure, view, onView, basemap, onBasemap, theme, onTheme }: Props) {
   const [copied, setCopied] = useState<'ok' | 'error'>()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -39,9 +41,28 @@ export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastr
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2 lg:h-12 lg:flex-nowrap lg:gap-3 lg:px-4 lg:py-0">
       <h1 className="sr-only shrink-0 text-base font-semibold text-slate-100 sm:not-sr-only">France Infrastructure Atlas</h1>
+      <nav aria-label="Vues" className="flex gap-1">
+        {(
+          [
+            ['carte', 'Carte'],
+            ['dashboard', 'Dashboard'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            className={`${control} ${view === id ? 'border-sky-600 text-sky-200' : ''}`}
+            onClick={() => onView(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <button
         ref={layersToggle}
         type="button"
+        hidden={view !== 'carte'}
         className={`${control} lg:hidden`}
         aria-expanded={layersOpen}
         aria-controls="layers-panel"

@@ -6,7 +6,9 @@
 # (toujours énuméré). Types : enum (valeurs déclarées), range (bornes
 # numériques, `unit` facultative), boolean.
 # Attributs : lignes de la fiche détaillée, dans l'ordre (kind : text, number, date).
-# Style : `sizeBy` dimensionne les symboles et sert au rang de la fiche.
+# Style : `sizeBy` dimensionne les symboles, sert au rang de la fiche et donne
+# l'indicateur de somme du dashboard (avec le nombre d'objets).
+# Stats : unité du comptage (`countUnit`) et limites affichées au dashboard.
 families:
   - id: production
     label: Production énergétique
@@ -28,6 +30,12 @@ layers:
     # charge qu'à l'échelle régionale, jamais pour toute la France à chaque déplacement.
     minZoom: 6
     datasets: [odre-registre-production, wikidata-centrales]
+    stats:
+      countUnit: installations
+      limitations: >-
+        Installations de 1 MW et plus du registre ODRE (mis à jour mensuellement),
+        complétées des centrales Wikidata ; une centrale décrite par les deux sources
+        n'est comptée qu'une fois. Les petites installations (toitures solaires…) sont exclues.
     exportAllowed: true
     attribution: "Installations de production : © ODRE — Licence Ouverte ; Wikidata (CC0)"
     # ODRE locates installations at their commune; Wikidata places the large
@@ -78,6 +86,9 @@ layers:
     renderMode: tiles
     minZoom: 5
     datasets: [sncf-lignes]
+    stats:
+      countUnit: tronçons
+      limitations: Tronçons du référentiel SNCF Réseau (RFN) ; un tronçon n'est pas une ligne commerciale.
     exportAllowed: true
     attribution: "Lignes ferroviaires : © SNCF Réseau — ODbL"
     style:
@@ -129,6 +140,9 @@ layers:
     renderMode: features
     minZoom: 7
     datasets: [sncf-gares]
+    stats:
+      countUnit: gares
+      limitations: Gares de voyageurs SNCF (catégories A, B, C) ; les haltes d'autres exploitants sont absentes.
     exportAllowed: true
     attribution: "Gares : © SNCF Gares & Connexions — ODbL"
     filters:
@@ -151,6 +165,9 @@ layers:
     renderMode: tiles
     minZoom: 5
     datasets: [rrn-routes]
+    stats:
+      countUnit: tronçons
+      limitations: Un tronçon regroupe une route dans un département pour un gestionnaire ; bretelles et routes départementales exclues.
     exportAllowed: true
     attribution: "Routes : © Ministère de la Transition écologique — Licence Ouverte"
     style:
