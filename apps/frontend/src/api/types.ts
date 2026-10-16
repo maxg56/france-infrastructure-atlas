@@ -98,6 +98,21 @@ export interface PlaceResult {
   bbox: BBox
 }
 
+/** An infrastructure whose name matches a search. */
+export interface InfrastructureResult {
+  id: string
+  layer: string
+  label: string
+  /** Layer label and région. */
+  context?: string
+  bbox: BBox
+}
+
+export interface SearchResults {
+  places: PlaceResult[]
+  infrastructures: InfrastructureResult[]
+}
+
 export interface DisplayAttribute {
   attribute: string
   label: string

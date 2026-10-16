@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchDatasets } from './api/client'
-import type { PlaceResult, Territory } from './api/types'
+import type { InfrastructureResult, PlaceResult, Territory } from './api/types'
 import { useApi } from './api/useApi'
 import { DetailsPanel, type Selection } from './details/DetailsPanel'
 import { type LayerFilterValues, toMapLibreFilter, toQueryParams } from './layers/filters'
@@ -73,6 +73,19 @@ export function App() {
   )
 
   const goToPlace = useCallback((place: PlaceResult) => setFocus({ bbox: place.bbox }), [])
+  // An infrastructure found by name: its layer is turned on, the map goes
+  // there and its sheet opens.
+  const goToInfrastructure = useCallback(
+    (found: InfrastructureResult) => {
+      setCandidates(undefined)
+      update((prev) => ({
+        layers: prev.layers.includes(found.layer) ? prev.layers : [...prev.layers, found.layer],
+        selected: found.id,
+      }))
+      setFocus({ bbox: found.bbox, maxZoom: 13 })
+    },
+    [update],
+  )
   const moved = useCallback((camera: Camera) => replace({ camera }), [replace])
 
   const changeTheme = useCallback(
@@ -164,6 +177,7 @@ export function App() {
           layersOpen={drawer}
           onLayers={() => setDrawer((d) => !d)}
           onPlace={goToPlace}
+          onInfrastructure={goToInfrastructure}
           basemap={state.basemap}
           onBasemap={(basemap) => update({ basemap })}
           theme={theme}

@@ -32,7 +32,7 @@ test('searching a commune and picking it zooms the map onto it', async ({ page }
   await setup(page)
 
   await search(page).fill('lyon')
-  const options = page.getByRole('listbox', { name: 'Lieux trouvés' }).getByRole('option')
+  const options = page.getByRole('listbox', { name: 'Résultats de recherche' }).getByRole('option')
   await expect(options).toHaveCount(2)
   await expect(options.first()).toContainText('Lyon')
   await expect(options.first()).toContainText('Rhône · Auvergne-Rhône-Alpes')
@@ -53,7 +53,7 @@ test('search results can be chosen with the keyboard', async ({ page }) => {
   await setup(page)
 
   await search(page).fill('lyon')
-  const results = page.getByRole('listbox', { name: 'Lieux trouvés' })
+  const results = page.getByRole('listbox', { name: 'Résultats de recherche' })
   await expect(results.getByRole('option')).toHaveCount(2)
   await search(page).press('ArrowDown')
   await expect(results.getByRole('option', { name: /Lyons-la-Forêt/ })).toHaveAttribute('aria-selected', 'true')
@@ -67,9 +67,9 @@ test('a search without results says so, and Escape closes the list', async ({ pa
   await setup(page)
 
   await search(page).fill('zzz')
-  await expect(page.getByText('Aucun lieu trouvé')).toBeVisible()
+  await expect(page.getByText('Aucun résultat')).toBeVisible()
   await search(page).press('Escape')
-  await expect(page.getByText('Aucun lieu trouvé')).toBeHidden()
+  await expect(page.getByText('Aucun résultat')).toBeHidden()
 })
 
 test('filtering by région and département zooms there and filters the layers', async ({ page }) => {

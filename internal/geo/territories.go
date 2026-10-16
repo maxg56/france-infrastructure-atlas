@@ -105,3 +105,43 @@ func (s Store) Search(ctx context.Context, q string, limit int) ([]SearchResult,
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
+
+// InfrastructureResult is a published Infrastructure whose name matches a
+// search. Context holds the name of its région until the caller completes it.
+type InfrastructureResult struct {
+	ID      string     `json:"id"`
+	Layer   string     `json:"layer"`
+	Label   string     `json:"label"`
+	Context string     `json:"context,omitempty"`
+	BBox    [4]float64 `json:"bbox"`
+}
+
+// SearchInfrastructures finds published Infrastructures of these layers whose
+// name contains q, ignoring case and accents. Names starting with q come
+// first, then shorter names.
+func (s Store) SearchInfrastructures(ctx context.Context, q string, layers []string, limit int) ([]InfrastructureResult, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT i.id, i.layer, i.name, coalesce(r.nom, ''), `+strings.ReplaceAll(bboxSQL, "(geom)", "(i.geom)")+`
+		FROM (
+			SELECT i.id, i.layer, i.name, i.region, i.geom,
+				atlas_normalize(i.name) LIKE atlas_normalize($1) || '%' AS prefix
+			FROM published_infrastructures i
+			WHERE i.layer = ANY($2) AND atlas_normalize(i.name) LIKE '%' || atlas_normalize($1) || '%'
+		) i
+		LEFT JOIN regions r ON r.code = i.region
+		ORDER BY i.prefix DESC, length(i.name), i.name, i.id
+		LIMIT $3`, escapeLike(q), layers, limit)
+	if err != nil {
+		return nil, fmt.Errorf("search infrastructures: %w", err)
+	}
+	defer rows.Close()
+	out := []InfrastructureResult{}
+	for rows.Next() {
+		var r InfrastructureResult
+		if err := rows.Scan(&r.ID, &r.Layer, &r.Label, &r.Context, &r.BBox[0], &r.BBox[1], &r.BBox[2], &r.BBox[3]); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

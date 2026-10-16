@@ -21,8 +21,10 @@ type Query struct {
 	BBox        *BBox
 	Region      string
 	Departement string
-	Attributes  []AttributeFilter
-	Limit       int
+	// Name keeps names containing it, ignoring case and accents.
+	Name       string
+	Attributes []AttributeFilter
+	Limit      int
 	// After is the decoded cursor: the last id of the previous page.
 	After string
 }
@@ -44,6 +46,9 @@ func conditions(q Query, args *[]any) ([]string, error) {
 	}
 	if q.Departement != "" {
 		where = append(where, fmt.Sprintf("i.departement = $%d", arg(q.Departement)))
+	}
+	if q.Name != "" {
+		where = append(where, fmt.Sprintf("atlas_normalize(i.name) LIKE '%%' || atlas_normalize($%d) || '%%'", arg(escapeLike(q.Name))))
 	}
 	for _, f := range q.Attributes {
 		if f.Attribute == "subcategory" && f.Values == nil {

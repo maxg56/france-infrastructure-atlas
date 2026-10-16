@@ -5,7 +5,9 @@ import type {
   DatasetInfo,
   InfrastructureDetail,
   InfrastructurePage,
+  InfrastructureResult,
   PlaceResult,
+  SearchResults,
   Territories,
 } from './types'
 
@@ -43,12 +45,13 @@ export function fetchTerritories(signal?: AbortSignal): Promise<Territories> {
   return getJSON<Territories>('/api/v1/regions', signal)
 }
 
-export async function searchPlaces(q: string, signal?: AbortSignal): Promise<PlaceResult[]> {
-  const body = await getJSON<{ results: PlaceResult[] }>(
+/** Places (communes, départements, régions) and infrastructures matching q. */
+export async function search(q: string, signal?: AbortSignal): Promise<SearchResults> {
+  const body = await getJSON<{ results: PlaceResult[]; infrastructures?: InfrastructureResult[] }>(
     `/api/v1/search?${new URLSearchParams({ q })}`,
     signal,
   )
-  return body.results
+  return { places: body.results, infrastructures: body.infrastructures ?? [] }
 }
 
 /** Extra query parameters: territory and attribute filters. */

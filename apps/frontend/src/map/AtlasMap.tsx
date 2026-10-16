@@ -48,6 +48,8 @@ const FRANCE_BOUNDS: LngLatBoundsLike = [
 /** An area to zoom to; a new object means a new request, even for the same bbox. */
 export interface MapFocus {
   bbox: BBox
+  /** Closest zoom allowed (default 14), e.g. for a single point. */
+  maxZoom?: number
 }
 
 /**
@@ -186,7 +188,7 @@ export function AtlasMap({
   // view, the camera is already moving when the layers sync, so they load once,
   // for the final view.
   useEffect(() => {
-    if (map && focus) map.fitBounds(focus.bbox, { padding: 32, maxZoom: 14, duration: 600 })
+    if (map && focus) map.fitBounds(focus.bbox, { padding: 32, maxZoom: focus.maxZoom ?? 14, duration: 600 })
   }, [map, focus])
 
   useEffect(() => {

@@ -1,0 +1,20 @@
+{
+ "results": [
+  {
+   "type": "commune",
+   "code": "07076",
+   "label": "Cruas",
+   "context": "Ardèche · Auvergne-Rhône-Alpes",
+   "bbox": [4.7297, 44.6278, 4.7897, 44.6878]
+  }
+ ],
+ "infrastructures": [
+  {
+   "id": "odre-registre-production:cruas",
+   "layer": "production-installations",
+   "label": "Cruas",
+   "context": "Installations de production · Auvergne-Rhône-Alpes",
+   "bbox": [4.7597, 44.6578, 4.7597, 44.6578]
+  }
+ ]
+}

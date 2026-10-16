@@ -91,7 +91,7 @@ Deux seams, et seulement deux :
 | `GET /api/v1/datasets` | Datasets dont la licence est validée : licence, URL, version publiée (date, nombre d'objets) et dernier import (`lastImport` : statut, dates, durée, compteurs, erreurs) |
 | `GET /api/v1/tiles/{layer}/{z}/{x}/{y}` | Tuile vectorielle (MVT) d'une couche, mêmes filtres que `/infrastructures` ; `204` si vide ; `ETag` lié à la version publiée des Datasets (revalidation `304`) |
 | `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
-| `GET /api/v1/search?q=` | Recherche de lieux (régions, départements, communes) sans tenir compte de la casse ni des accents ; 10 résultats au plus |
-| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
+| `GET /api/v1/search?q=` | Recherche sans tenir compte de la casse ni des accents : lieux (`results` : régions, départements, communes, 10 au plus) et Infrastructures des couches du catalogue dont le nom contient `q` (`infrastructures` : 5 au plus, noms commençant par `q` d'abord) |
+| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `q` (nom contenant le texte, sans casse ni accents), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

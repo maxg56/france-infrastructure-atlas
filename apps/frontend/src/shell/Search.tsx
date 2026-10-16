@@ -1,21 +1,29 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { searchPlaces } from '../api/client'
-import type { PlaceResult } from '../api/types'
+import { search } from '../api/client'
+import type { InfrastructureResult, PlaceResult } from '../api/types'
 
-const TYPE_LABEL: Record<PlaceResult['type'], string> = {
+const TYPE_LABEL: Record<PlaceResult['type'] | 'infrastructure', string> = {
   region: 'Région',
   departement: 'Département',
   commune: 'Commune',
+  infrastructure: 'Infrastructure',
 }
 
 type Results =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; query: string; results: PlaceResult[] }
+  | { status: 'ready'; query: string; results: Option[] }
 
-/** Place search (communes, départements, régions) as an accessible combobox. */
-export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => void }) {
+type Option = { kind: 'place'; place: PlaceResult } | { kind: 'infrastructure'; infrastructure: InfrastructureResult }
+
+interface Props {
+  onPlace: (place: PlaceResult) => void
+  onInfrastructure: (infrastructure: InfrastructureResult) => void
+}
+
+/** Search of places (communes, départements, régions) and infrastructures by name, as an accessible combobox. */
+export function Search({ onPlace, onInfrastructure }: Props) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Results>({ status: 'idle' })
   const [open, setOpen] = useState(false)
@@ -32,9 +40,16 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
     const controller = new AbortController()
     const timer = setTimeout(() => {
       setResults({ status: 'loading' })
-      searchPlaces(q, controller.signal)
+      search(q, controller.signal)
         .then((found) => {
-          setResults({ status: 'ready', query: q, results: found })
+          setResults({
+            status: 'ready',
+            query: q,
+            results: [
+              ...found.places.map((place): Option => ({ kind: 'place', place })),
+              ...found.infrastructures.map((infrastructure): Option => ({ kind: 'infrastructure', infrastructure })),
+            ],
+          })
           setHighlighted(0)
         })
         .catch((err: unknown) => {
@@ -50,10 +65,15 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
 
   // Results of an older query (the debounce has not fired yet) are not offered.
   const options = results.status === 'ready' && results.query === query.trim() ? results.results : []
-  const choose = (place: PlaceResult) => {
-    setQuery(place.label)
+  const choose = (option: Option) => {
     setOpen(false)
-    onSelect(place)
+    if (option.kind === 'place') {
+      setQuery(option.place.label)
+      onPlace(option.place)
+    } else {
+      setQuery(option.infrastructure.label)
+      onInfrastructure(option.infrastructure)
+    }
   }
 
   return (
@@ -61,12 +81,12 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
       <input
         type="search"
         role="combobox"
-        aria-label="Rechercher un lieu"
+        aria-label="Rechercher un lieu ou une infrastructure"
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={open && options[highlighted] ? `${listId}-${highlighted}` : undefined}
-        placeholder="Commune, département, région…"
+        placeholder="Commune, région, centrale, gare…"
         className="w-full rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
         value={query}
         onChange={(e) => {
@@ -103,12 +123,12 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
             </p>
           )}
           {results.status === 'ready' && results.query === query.trim() && options.length === 0 && (
-            <p className="px-3 py-2 text-sm text-slate-400">Aucun lieu trouvé.</p>
+            <p className="px-3 py-2 text-sm text-slate-400">Aucun résultat.</p>
           )}
-          <ul id={listId} role="listbox" aria-label="Lieux trouvés" hidden={options.length === 0}>
-            {options.map((place, i) => (
+          <ul id={listId} role="listbox" aria-label="Résultats de recherche" hidden={options.length === 0}>
+            {options.map((option, i) => (
               <li
-                key={`${place.type}-${place.code}`}
+                key={option.kind === 'place' ? `${option.place.type}-${option.place.code}` : option.infrastructure.id}
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === highlighted}
@@ -116,18 +136,28 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
                 // mousedown, not click: it fires before the input's blur closes the list.
                 onMouseDown={(e) => {
                   e.preventDefault()
-                  choose(place)
+                  choose(option)
                 }}
                 onMouseEnter={() => setHighlighted(i)}
               >
-                <span className="text-slate-100">{place.label}</span>
-                <span className="ml-2 text-xs text-slate-500">{TYPE_LABEL[place.type]}</span>
-                {place.context && <span className="block text-xs text-slate-400">{place.context}</span>}
+                <OptionText option={option} />
               </li>
             ))}
           </ul>
         </div>
       )}
     </div>
+  )
+}
+
+function OptionText({ option }: { option: Option }) {
+  const { label, context } = option.kind === 'place' ? option.place : option.infrastructure
+  const type = option.kind === 'place' ? option.place.type : 'infrastructure'
+  return (
+    <>
+      <span className="text-slate-100">{label}</span>
+      <span className="ml-2 text-xs text-slate-500">{TYPE_LABEL[type]}</span>
+      {context && <span className="block text-xs text-slate-400">{context}</span>}
+    </>
   )
 }

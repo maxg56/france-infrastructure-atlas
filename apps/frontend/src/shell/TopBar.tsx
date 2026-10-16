@@ -1,15 +1,16 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
-import type { PlaceResult } from '../api/types'
+import type { InfrastructureResult, PlaceResult } from '../api/types'
 import { BASEMAPS } from '../map/basemaps'
 import type { Theme } from '../state/theme'
 import type { BasemapId } from '../state/viewState'
-import { PlaceSearch } from './PlaceSearch'
+import { Search } from './Search'
 
 interface Props {
   layersToggle: RefObject<HTMLButtonElement | null>
   layersOpen: boolean
   onLayers: () => void
   onPlace: (place: PlaceResult) => void
+  onInfrastructure: (infrastructure: InfrastructureResult) => void
   basemap: BasemapId
   onBasemap: (basemap: BasemapId) => void
   theme: Theme
@@ -19,7 +20,7 @@ interface Props {
 const control =
   'rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200 hover:border-slate-500 focus:border-sky-500 focus:outline-none'
 
-export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, basemap, onBasemap, theme, onTheme }: Props) {
+export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastructure, basemap, onBasemap, theme, onTheme }: Props) {
   const [copied, setCopied] = useState<'ok' | 'error'>()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -49,7 +50,7 @@ export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, basemap, o
         Couches
       </button>
       <div className="min-w-0 flex-1 lg:max-w-sm">
-        <PlaceSearch onSelect={onPlace} />
+        <Search onPlace={onPlace} onInfrastructure={onInfrastructure} />
       </div>
       <div className="flex w-full items-center gap-2 lg:ml-auto lg:w-auto">
         <select

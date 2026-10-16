@@ -69,7 +69,7 @@ test.describe('on a smartphone', () => {
     await page.getByRole('button', { name: 'Couches' }).click()
     await expect(page.getByRole('dialog', { name: 'Couches' })).toBeVisible()
     // The page behind is inert while the dialog is open.
-    await expect(page.locator('[inert] input[aria-label="Rechercher un lieu"]')).toHaveCount(1)
+    await expect(page.locator('[inert] input[aria-label="Rechercher un lieu ou une infrastructure"]')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(page.locator('#layers-panel')).toBeHidden()
   })
@@ -84,7 +84,7 @@ test('search, layer and sheet with the keyboard alone', async ({ page }) => {
   const search = page.getByRole('combobox', { name: 'Rechercher un lieu' })
   await tabTo(page, search)
   await page.keyboard.type('cruas')
-  await expect(page.getByRole('listbox', { name: 'Lieux trouvés' }).getByRole('option')).toHaveCount(1)
+  await expect(page.getByRole('listbox', { name: 'Résultats de recherche' }).getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Enter')
   await expect.poll(() => page.evaluate(() => window.__atlasMap!.getZoom())).toBeGreaterThan(12)
   await mapIdle(page)

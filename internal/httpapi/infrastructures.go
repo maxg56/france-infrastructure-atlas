@@ -90,6 +90,12 @@ func parseFilters(layer catalog.Layer, p url.Values) (geo.Query, error) {
 			*f.dst = v
 		}
 	}
+	if v := strings.TrimSpace(p.Get("q")); v != "" {
+		if err := checkSearchText(v); err != nil {
+			return q, err
+		}
+		q.Name = v
+	}
 	attrs, err := parseAttributeFilters(layer, p)
 	if err != nil {
 		return q, err
