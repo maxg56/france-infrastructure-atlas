@@ -468,6 +468,12 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, o 
 		return fmt.Errorf("resolve geometries: %w", err)
 	}
 
+	// Layers declaring a maximum precision are generalized now, after the
+	// territory was taken from the exact position, which is not kept.
+	if err := generalize(ctx, tx, o.catalog); err != nil {
+		return err
+	}
+
 	var valid int
 	if err := tx.QueryRow(ctx,
 		`SELECT count(*) FROM resolved WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)`).Scan(&valid); err != nil {
@@ -525,6 +531,25 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, o 
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// generalize snaps the positions of layers declaring a geometry precision
+// to a grid of that step.
+func generalize(ctx context.Context, tx pgx.Tx, c *catalog.Catalog) error {
+	if c == nil {
+		return nil
+	}
+	for _, l := range c.Layers {
+		if l.GeometryPrecision <= 0 {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE resolved SET geom = ST_SnapToGrid(geom, $2)
+			WHERE layer = $1 AND geom IS NOT NULL`, l.ID, l.GeometryPrecision); err != nil {
+			return fmt.Errorf("generalize %s: %w", l.ID, err)
+		}
+	}
+	return nil
 }
 
 // validateVolume refuses a version below the minimum count, or one that lost

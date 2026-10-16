@@ -121,3 +121,16 @@ test('installations stacked at the same place are listed to choose from', async 
   await sheet.getByRole('button', { name: 'Retour à la liste' }).click()
   await expect(choices).toHaveCount(2)
 })
+
+test('the sheet of a generalized layer says its position is approximate', async ({ page }) => {
+  const catalog = fixture('catalog-features.json') as { layers: Record<string, unknown>[] }
+  catalog.layers = catalog.layers.map((l) => (l.id === 'production-installations' ? { ...l, geometryPrecision: 0.01 } : l))
+  await mockApi(page, {
+    '/api/v1/layers': catalog,
+    '/api/v1/infrastructures': infrastructuresByLayer({ 'production-installations': fixture('production.json') }),
+    '/api/v1/infrastructures/odre-registre-production:cruas': fixture('detail-cruas.json'),
+  })
+  await page.goto('/?couches=production-installations&sel=odre-registre-production:cruas')
+  await expect(details(page).getByRole('heading', { name: 'Cruas' })).toBeVisible()
+  await expect(details(page)).toContainText('Position généralisée à environ 1 km.')
+})

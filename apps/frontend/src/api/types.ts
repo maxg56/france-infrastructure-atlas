@@ -38,6 +38,8 @@ export interface Layer {
   style?: LayerStyle
   /** Shown on the map while the layer is active. */
   attribution?: string
+  /** Positions generalized to a grid of this step, in degrees. */
+  geometryPrecision?: number
   /** Public attributes shown on the detail sheet, in order. */
   attributes?: DisplayAttribute[]
 }

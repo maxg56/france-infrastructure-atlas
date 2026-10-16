@@ -1,0 +1,208 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "name",
+   "point",
+   "lo",
+   "types",
+   "inds"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1902682"
+    },
+    "name": {
+     "type": "literal",
+     "value": "grand port maritime de Marseille"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(5.33611111 43.34194444)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q15310171"
+    },
+    "lo": {
+     "type": "literal",
+     "value": "FRMRS"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q3114755"
+    },
+    "name": {
+     "type": "literal",
+     "value": "Grand port maritime de Dunkerque"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(2.31039 51.0442)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q486972"
+    },
+    "lo": {
+     "type": "literal",
+     "value": "FRDKK"
+    },
+    "inds": {
+     "type": "literal",
+     "value": "Q112165881"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1"
+    },
+    "name": {
+     "type": "literal",
+     "value": "port Édouard-Herriot"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(4.8372 45.7186)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q863915"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q2"
+    },
+    "name": {
+     "type": "literal",
+     "value": "halte nautique de Saint-Léger"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(4.63 46.84)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q3126266,Q863915"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q3"
+    },
+    "name": {
+     "type": "literal",
+     "value": "port de plaisance de Lyon"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(4.81 45.74)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q721207,Q44782"
+    },
+    "lo": {
+     "type": "literal",
+     "value": "FRLYP"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q4"
+    },
+    "name": {
+     "type": "literal",
+     "value": "terminal méthanier de Fos-Cavaou"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(4.89917 43.4233)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q3398676"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q5"
+    },
+    "name": {
+     "type": "literal",
+     "value": "petit port sans code"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(-3.0 47.5)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q44782"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q6"
+    },
+    "name": {
+     "type": "literal",
+     "value": "Dégrad des Cannes"
+    },
+    "point": {
+     "type": "literal",
+     "value": "Point(-52.2745 4.8546)"
+    },
+    "types": {
+     "type": "literal",
+     "value": "Q44782"
+    },
+    "lo": {
+     "type": "literal",
+     "value": "GFDDC"
+    },
+    "inds": {
+     "type": "literal",
+     "value": ""
+    }
+   }
+  ]
+ }
+}

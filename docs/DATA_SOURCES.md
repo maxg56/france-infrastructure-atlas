@@ -189,6 +189,86 @@ thermique fossile.
 `statut_rte`, non importée). Le parc n'est publié par région que pour
 l'éolien et le solaire. Aucune série n'existe à l'échelle départementale.
 
+## Grands sites industriels — Géorisques (ICPE)
+
+Dataset `georisques-icpe` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | Ministère de la Transition écologique (Géorisques, base des installations classées) |
+| Licence       | Licence Ouverte v2.0 (Etalab) |
+| URL           | <https://www.georisques.gouv.fr/risques/installations/donnees> — API publique v1 (la v2 exige une inscription) |
+| Fréquence     | Mise à jour continue ; importée chaque semaine |
+| Précision     | Coordonnées de l'établissement (WGS 84) |
+| Import        | `worker import georisques-icpe` |
+
+**Périmètre retenu.** Établissements **IED** (directive sur les émissions
+industrielles : les plus grandes installations) **en exploitation** des
+divisions NAF 19 (cokéfaction et raffinage → `raffinage`), 20 (chimie →
+`chimie`) et 24 (métallurgie, dont sidérurgie → `metallurgie`), soit ~440
+établissements. Outre-mer et établissements en cessation ignorés.
+
+**Attributs publics (liste blanche).** `activite` (libellé du secteur),
+`regime` (autorisation, enregistrement…), `commune`, `code_aiot`
+(identifiant Géorisques, pour retrouver la fiche officielle).
+
+**Exclus délibérément.** Statut Seveso, rubriques ICPE, rapports
+d'inspection, documents, adresse et SIRET : l'atlas reste documentaire et
+ne décrit ni les dangers ni les quantités de substances.
+
+**Généralisation.** La couche déclare `geometryPrecision: 0.01` : à
+l'import, la position est ramenée sur une grille de 0,01° (≈ 1 km), après
+le rattachement territorial calculé sur la position exacte, qui n'est pas
+conservée.
+
+## Aéroports — OurAirports
+
+Dataset `ourairports-aeroports` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | OurAirports (projet collaboratif) |
+| Licence       | Domaine public (<https://ourairports.com/data/>) |
+| URL           | <https://davidmegginson.github.io/ourairports-data/airports.csv> |
+| Fréquence     | Quotidienne ; importée mensuellement |
+| Import        | `worker import ourairports-aeroports` |
+
+**Périmètre retenu.** Aéroports de France métropolitaine (pays `FR` ;
+l'outre-mer y est rangé sous d'autres pays) **avec vols réguliers** : type
+`large_airport` → `grand-aeroport`, `medium_airport` → `aeroport-regional`
+(~46). Aérodromes, héliports et bases militaires sont exclus.
+Attributs : `iata`, `icao`, `commune`.
+
+## Ports — Wikidata
+
+Dataset `wikidata-ports` — statut **approved** (CC0).
+
+**Sélection.** Éléments situés en France, avec coordonnées et non fermés,
+qui sont des ports (classe *port* et sous-classes) ou des opérateurs
+portuaires (les grands ports maritimes y sont souvent décrits comme des
+organisations). Sont retenus : les terminaux méthaniers
+(`terminal-methanier`), les ports intérieurs et fluviaux (`fluvial`), et
+comme ports maritimes de commerce (`maritime`) les grands ports maritimes,
+les ports autonomes, les ports de commerce ou maritimes et tout port doté
+d'un code UN/LOCODE (lieu de commerce). Ports de plaisance, de pêche,
+militaires, patrimoniaux et haltes nautiques sont exclus, ainsi que
+l'outre-mer. ~60 ports. Attributs : `locode`, `wikidata`.
+
+**Limites connues.** La couverture dépend de Wikidata : certains grands
+ports (Rouen, La Rochelle) n'y sont pas typés comme ports et manquent ;
+quelques petits ports de canal sont classés « fluvial ». Aucune source
+officielle ouverte et géolocalisée des ports de commerce n'a été trouvée
+(la World Port Index de la NGA, dans le domaine public, refuse les
+téléchargements automatisés).
+
+## Plateformes logistiques — SDES (évalué, non importé)
+
+Le répertoire des entrepôts et plateformes logistiques du SDES (Licence
+Ouverte) n'est diffusé qu'agrégé (région, département, EPCI, aires
+logistiques, avec secret statistique) : aucune plateforme n'est localisée.
+Les contours des « aires logistiques » sont publiés en GeoPackage ; ils
+pourront former une couche surfacique lorsque le pipeline lira ce format.
+
 ## Lignes du réseau de transport d'électricité — RTE (non utilisé)
 
 Jeux examinés : `lignes-aeriennes-rte-nv`, `lignes-souterraines-rte-nv`

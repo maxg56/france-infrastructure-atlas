@@ -6,6 +6,8 @@
 # (toujours énuméré). Types : enum (valeurs déclarées), range (bornes
 # numériques, `unit` facultative), boolean.
 # Attributs : lignes de la fiche détaillée, dans l'ordre (kind : text, number, date).
+# geometryPrecision : pas de la grille (degrés) à laquelle les positions sont
+# généralisées à l'import (0.01 ≈ 1 km).
 # Style : `sizeBy` dimensionne les symboles, sert au rang de la fiche et donne
 # l'indicateur de somme du dashboard (avec le nombre d'objets).
 # Stats : unité du comptage (`countUnit`) et limites affichées au dashboard.
@@ -19,6 +21,9 @@ families:
   - id: routier
     label: Réseau routier
     color: "#38bdf8"
+  - id: industrie
+    label: Industrie et logistique
+    color: "#fb7185"
 
 layers:
   - id: production-installations
@@ -195,6 +200,87 @@ layers:
       - { attribute: route, label: Route }
       - { attribute: gestionnaire, label: Gestionnaire }
       - { attribute: longueur_km, label: Longueur dans le département, kind: number, unit: km }
+
+  - id: industrie-sites
+    family: industrie
+    label: Grands sites industriels (IED)
+    geometryType: point
+    renderMode: features
+    minZoom: 5
+    datasets: [georisques-icpe]
+    exportAllowed: true
+    attribution: "Sites industriels : © Ministère de la Transition écologique, Géorisques — Licence Ouverte"
+    # Documentaire : position généralisée à ~1 km dès l'import.
+    geometryPrecision: 0.01
+    stats:
+      countUnit: établissements
+      limitations: >-
+        Établissements IED (directive sur les émissions industrielles) en exploitation
+        des secteurs du raffinage, de la chimie et de la métallurgie ; position
+        généralisée à environ 1 km.
+    filters:
+      - attribute: subcategory
+        label: Secteur
+        kind: enum
+        values:
+          - { value: raffinage, label: Raffinage }
+          - { value: chimie, label: Chimie }
+          - { value: metallurgie, label: Sidérurgie et métallurgie }
+    attributes:
+      - { attribute: activite, label: Activité principale }
+      - { attribute: regime, label: Régime ICPE }
+      - { attribute: commune, label: Commune }
+      - { attribute: code_aiot, label: Identifiant Géorisques }
+
+  - id: ports
+    family: industrie
+    label: Ports de commerce
+    geometryType: point
+    renderMode: features
+    minZoom: 4
+    datasets: [wikidata-ports]
+    exportAllowed: true
+    attribution: "Ports : Wikidata (CC0)"
+    stats:
+      countUnit: ports
+      limitations: >-
+        Ports recensés dans Wikidata comme ports de commerce, fluviaux ou terminaux
+        méthaniers ; couverture incomplète (certains grands ports manquent).
+    filters:
+      - attribute: subcategory
+        label: Type
+        kind: enum
+        values:
+          - { value: maritime, label: Port maritime }
+          - { value: fluvial, label: Port fluvial }
+          - { value: terminal-methanier, label: Terminal méthanier }
+    attributes:
+      - { attribute: locode, label: Code UN/LOCODE }
+      - { attribute: wikidata, label: Wikidata }
+
+  - id: aeroports
+    family: industrie
+    label: Aéroports
+    geometryType: point
+    renderMode: features
+    minZoom: 4
+    datasets: [ourairports-aeroports]
+    exportAllowed: true
+    attribution: "Aéroports : OurAirports (domaine public)"
+    stats:
+      countUnit: aéroports
+      limitations: Aéroports avec vols réguliers ; aérodromes, héliports et bases militaires exclus.
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: grand-aeroport, label: Grand aéroport }
+          - { value: aeroport-regional, label: Aéroport régional }
+    attributes:
+      - { attribute: iata, label: Code IATA }
+      - { attribute: icao, label: Code OACI }
+      - { attribute: commune, label: Ville desservie }
 
 # Séries statistiques du dashboard : valeurs annuelles publiées par une source,
 # par région ou pour la France entière. Une valeur absente n'est jamais

@@ -91,6 +91,9 @@ type Layer struct {
 	Style         Style    `json:"style" yaml:"style"`
 	// Dedup merges records of the layer's datasets that describe the same object.
 	Dedup *Dedup `json:"-" yaml:"dedup"`
+	// GeometryPrecision generalizes positions to a grid of this step, in
+	// degrees (0.01° ≈ 1 km), at import: exact positions are never stored.
+	GeometryPrecision float64 `json:"geometryPrecision,omitempty" yaml:"geometryPrecision"`
 	// Attribution is shown on the map while the layer is active.
 	Attribution string `json:"attribution,omitempty" yaml:"attribution"`
 	// Attributes lists, in order, the public attributes the detail sheet shows.
@@ -306,6 +309,9 @@ func (c *Catalog) validate() error {
 		case GeometryPoint, GeometryLine, GeometryPolygon:
 		default:
 			errs = append(errs, fmt.Errorf("layer %q: unknown geometry type %q", l.ID, l.GeometryType))
+		}
+		if l.GeometryPrecision < 0 || l.GeometryPrecision > 0.5 {
+			errs = append(errs, fmt.Errorf("layer %q: geometryPrecision must be in [0, 0.5] degrees", l.ID))
 		}
 		if l.MinZoom < 0 || l.MinZoom > l.MaxZoom || l.MaxZoom > MaxSupportedZoom {
 			errs = append(errs, fmt.Errorf("layer %q: invalid zoom range %v-%v", l.ID, l.MinZoom, l.MaxZoom))

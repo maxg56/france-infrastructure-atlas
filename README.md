@@ -31,6 +31,9 @@ docker compose -f compose.dev.yaml exec api /app/worker import sncf-lignes
 docker compose -f compose.dev.yaml exec api /app/worker import sncf-gares
 docker compose -f compose.dev.yaml exec api /app/worker import rrn-routes
 docker compose -f compose.dev.yaml exec api /app/worker import odre-production-regionale   # séries : voir docs/DATA_SOURCES.md
+docker compose -f compose.dev.yaml exec api /app/worker import georisques-icpe
+docker compose -f compose.dev.yaml exec api /app/worker import wikidata-ports
+docker compose -f compose.dev.yaml exec api /app/worker import ourairports-aeroports
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
 docker compose -f compose.dev.yaml exec api /app/worker import --force <source>  # publie malgré une baisse de volume attendue
 ```

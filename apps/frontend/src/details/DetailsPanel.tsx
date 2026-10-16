@@ -198,6 +198,12 @@ function SheetContent({
         </p>
       )}
 
+      {layer?.geometryPrecision ? (
+        <p className="text-xs text-slate-400">
+          Position généralisée à environ {formatPrecision(layer.geometryPrecision)}.
+        </p>
+      ) : null}
+
       {detail.merged && detail.merged.length > 0 && <OtherSources layer={layer} records={detail.merged} />}
 
       <section aria-label="Source" className="border-t border-slate-800 pt-3 text-xs text-slate-400">
@@ -265,4 +271,10 @@ function OtherSources({ layer, records }: { layer: Layer | undefined; records: M
       })}
     </section>
   )
+}
+
+/** A grid step in degrees as a rough distance (1° of latitude ≈ 111 km). */
+function formatPrecision(degrees: number): string {
+  const km = degrees * 111
+  return km >= 1 ? `${Math.round(km)} km` : `${Math.round(km * 10) * 100} m`
 }

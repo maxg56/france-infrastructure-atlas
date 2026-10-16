@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/ingestion"
+	"github.com/maxg56/france-infrastructure-atlas/internal/sources/georisques"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/odre"
+	"github.com/maxg56/france-infrastructure-atlas/internal/sources/ourairports"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/rrn"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/sncf"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/wikidata"
@@ -37,6 +39,10 @@ var registry = sync.OnceValue(func() []ingestion.Scheduled {
 		{Adapter: sncf.NewStationsAdapter(sncf.PortalURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(2000)}},
 		// Yearly reference.
 		{Adapter: rrn.NewAdapter(rrn.DataGouvURL), Every: month, Options: []ingestion.Option{ingestion.MinCount(400)}},
+		// Industry and logistics.
+		{Adapter: georisques.NewAdapter(georisques.APIURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(200)}},
+		{Adapter: wikidata.NewPortsAdapter(wikidata.SPARQLURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(30)}},
+		{Adapter: ourairports.NewAdapter(ourairports.DataURL), Every: month, Options: []ingestion.Option{ingestion.MinCount(30)}},
 		// Yearly electricity statistics (series of the dashboard).
 		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.RegionalProduction), Every: month, Options: []ingestion.Option{ingestion.MinCount(500)}},
 		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.RegionalConsumption), Every: month, Options: []ingestion.Option{ingestion.MinCount(100)}},

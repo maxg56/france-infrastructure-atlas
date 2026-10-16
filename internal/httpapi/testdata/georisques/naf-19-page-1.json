@@ -1,0 +1,99 @@
+{
+ "results": 3,
+ "page": 1,
+ "total_pages": 2,
+ "response_code": 200,
+ "message": null,
+ "next": "http://api-georisques.bike-prod.brgm.fr/internal",
+ "previous": null,
+ "data": [
+  {
+   "raisonSociale": "RAFFINERIE DE FEYZIN",
+   "adresse1": "Route du port",
+   "adresse2": null,
+   "adresse3": null,
+   "codePostal": "00000",
+   "codeInsee": "69256",
+   "commune": "Feyzin",
+   "codeNaf": "19",
+   "longitude": 4.85432,
+   "latitude": 45.67213,
+   "bovins": false,
+   "porcs": false,
+   "volailles": false,
+   "carriere": false,
+   "eolienne": false,
+   "industrie": true,
+   "prioriteNationale": true,
+   "statutSeveso": "Seveso seuil haut",
+   "ied": true,
+   "etatActivite": "En exploitation avec titre",
+   "codeAIOT": "0006100001",
+   "siret": "12345678900011",
+   "coordonneeXAIOT": 0,
+   "coordonneeYAIOT": 0,
+   "systemeCoordonneesAIOT": "2154",
+   "serviceAIOT": "DREAL",
+   "regime": "Autorisation",
+   "date_maj": "2026-09-02/15-40-42",
+   "rubriques": [
+    {
+     "numeroRubrique": "4734"
+    }
+   ],
+   "inspections": [
+    {
+     "dateInspection": "2026-03-25",
+     "fichierInspection": {
+      "nomFichier": "rapport.pdf"
+     }
+    }
+   ],
+   "documentsHorsInspection": []
+  },
+  {
+   "raisonSociale": "SARA raffinerie",
+   "adresse1": "Route du port",
+   "adresse2": null,
+   "adresse3": null,
+   "codePostal": "00000",
+   "codeInsee": "97213",
+   "commune": "Le Lamentin",
+   "codeNaf": "19",
+   "longitude": -61.03292,
+   "latitude": 14.610807,
+   "bovins": false,
+   "porcs": false,
+   "volailles": false,
+   "carriere": false,
+   "eolienne": false,
+   "industrie": true,
+   "prioriteNationale": true,
+   "statutSeveso": "Seveso seuil haut",
+   "ied": true,
+   "etatActivite": "En exploitation avec titre",
+   "codeAIOT": "0009700001",
+   "siret": "12345678900011",
+   "coordonneeXAIOT": 0,
+   "coordonneeYAIOT": 0,
+   "systemeCoordonneesAIOT": "2154",
+   "serviceAIOT": "DREAL",
+   "regime": "Autorisation",
+   "date_maj": "2026-09-02/15-40-42",
+   "rubriques": [
+    {
+     "numeroRubrique": "4734"
+    }
+   ],
+   "inspections": [
+    {
+     "dateInspection": "2026-03-25",
+     "fichierInspection": {
+      "nomFichier": "rapport.pdf"
+     }
+    }
+   ],
+   "documentsHorsInspection": []
+  }
+ ]
+}

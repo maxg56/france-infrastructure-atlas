@@ -83,7 +83,12 @@ func (PlantsAdapter) Dataset() ingestion.Dataset {
 }
 
 func (a PlantsAdapter) Fetch(ctx context.Context, w io.Writer) error {
-	u := a.endpoint + "?" + url.Values{"query": {query}}.Encode()
+	return fetchSPARQL(ctx, a.endpoint, query, w)
+}
+
+// fetchSPARQL runs a query on the endpoint and writes the JSON results to w.
+func fetchSPARQL(ctx context.Context, endpoint, query string, w io.Writer) error {
+	u := endpoint + "?" + url.Values{"query": {query}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err

@@ -3,6 +3,7 @@ families:
   - { id: ferroviaire, label: Réseau ferroviaire, color: "#a78bfa" }
   - { id: routier, label: Réseau routier, color: "#38bdf8" }
   - { id: test, label: Test, color: "#888888" }
+  - { id: industrie, label: Industrie et logistique, color: "#fb7185" }
 layers:
   - id: production-installations
     family: production
@@ -106,6 +107,48 @@ layers:
       maxDistanceKm: 5
       sameAttributes: [subcategory]
       numeric: { attribute: puissance_mw, tolerance: 0.1 }
+  - id: industrie-sites
+    family: industrie
+    label: Grands sites industriels
+    geometryType: point
+    renderMode: features
+    datasets: [georisques-icpe]
+    geometryPrecision: 0.01
+    filters:
+      - attribute: subcategory
+        label: Secteur
+        kind: enum
+        values:
+          - { value: raffinage, label: Raffinage }
+          - { value: chimie, label: Chimie }
+          - { value: metallurgie, label: Sidérurgie et métallurgie }
+  - id: aeroports
+    family: industrie
+    label: Aéroports
+    geometryType: point
+    renderMode: features
+    datasets: [ourairports-aeroports]
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: grand-aeroport, label: Grand aéroport }
+          - { value: aeroport-regional, label: Aéroport régional }
+  - id: ports
+    family: industrie
+    label: Ports
+    geometryType: point
+    renderMode: features
+    datasets: [wikidata-ports]
+    filters:
+      - attribute: subcategory
+        label: Type
+        kind: enum
+        values:
+          - { value: maritime, label: Port maritime }
+          - { value: fluvial, label: Port fluvial }
+          - { value: terminal-methanier, label: Terminal méthanier }
 series:
   - id: production-electrique
     family: production

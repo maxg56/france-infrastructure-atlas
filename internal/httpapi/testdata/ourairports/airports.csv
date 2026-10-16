@@ -1,0 +1,6 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code","home_link","wikipedia_link","keywords"
+4185,"LFLL","large_airport","Lyon Saint-Exupéry Airport",45.725556,5.081111,821,"EU","FR","FR-ARA","Lyon","yes","LFLL","LYS","LFLL",,"https://www.lyonaeroports.com/","https://en.wikipedia.org/wiki/Lyon%E2%80%93Saint-Exup%C3%A9ry_Airport","Satolas"
+4186,"LFLY","medium_airport","Lyon Bron Airport",45.727172,4.944275,659,"EU","FR","FR-ARA","Bron","no","LFLY",,"LFLY",,,"https://en.wikipedia.org/wiki/Lyon-Bron_Airport",
+4210,"LFRN","medium_airport","Rennes-Saint-Jacques Airport",48.0695,-1.73479,124,"EU","FR","FR-BRE","Rennes","yes","LFRN","RNS","LFRN",,,"https://en.wikipedia.org/wiki/Rennes%E2%80%93Saint-Jacques_Airport",
+4300,"LFPB","small_airport","Petit aérodrome",48.9,2.4,100,"EU","FR","FR-IDF","Ailleurs","no","LFPB",,,,,,
+5000,"TFFR","large_airport","Pointe-à-Pitre Le Raizet International Airport",16.265301,-61.531799,36,"NA","GP","GP-U-A","Pointe-à-Pitre","yes","TFFR","PTP","TFFR",,,,
