@@ -1,26 +1,36 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { fetchStatsOverview, fetchStatsRegions } from '../api/client'
+import { fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
 import type { Catalog, Indicator, StatsTerritory } from '../api/types'
+import type { ViewState } from '../state/viewState'
 import { useApi } from '../api/useApi'
 import { formatIndicatorValue, formatPeriod } from './format'
 
+type Level = ViewState['stats']['level']
+
 interface Props {
   catalog: Catalog | undefined
-  /** The chosen région (none: the whole of France). */
-  region: string | undefined
-  onRegion: (code: string | undefined) => void
-  onShowOnMap: (code: string) => void
+  /** Territories shown: none for the whole of France, several to compare. */
+  level: Level
+  codes: string[]
+  onChange: (stats: ViewState['stats']) => void
+  onShowOnMap: (level: Level, code: string) => void
 }
 
-export function Dashboard({ catalog, region, onRegion, onShowOnMap }: Props) {
-  const overview = useApi(fetchStatsOverview)
-  const regions = useApi(fetchStatsRegions)
+const loadTerritories = (level: Level) => (level === 'region' ? fetchStatsRegions : fetchStatsDepartements)
+const NOUN: Record<Level, { one: string; by: string }> = {
+  region: { one: 'Région', by: 'par région' },
+  departement: { one: 'Département', by: 'par département' },
+}
 
-  if (overview.status === 'loading' || regions.status === 'loading') {
+export function Dashboard({ catalog, level, codes, onChange, onShowOnMap }: Props) {
+  const overview = useApi(fetchStatsOverview)
+  const territories = useApi(loadTerritories(level), level)
+
+  if (overview.status === 'loading' || territories.status === 'loading') {
     return <Message>Chargement des indicateurs…</Message>
   }
-  if (overview.status === 'error' || regions.status === 'error') {
-    const message = overview.status === 'error' ? overview.message : regions.status === 'error' ? regions.message : ''
+  if (overview.status === 'error' || territories.status === 'error') {
+    const message = overview.status === 'error' ? overview.message : territories.status === 'error' ? territories.message : ''
     return (
       <Message alert>
         Impossible de charger les indicateurs.
@@ -29,64 +39,203 @@ export function Dashboard({ catalog, region, onRegion, onShowOnMap }: Props) {
     )
   }
 
-  const chosen = regions.data.find((r) => r.code === region)
-  const indicators = chosen ? chosen.indicators : overview.data
+  const all = territories.data
+  const chosen = codes.flatMap((code) => all.filter((t) => t.code === code))
   const families = catalog?.families ?? []
-  const groups = families
-    .map((family) => ({ family, indicators: indicators.filter((i) => i.family === family.id) }))
-    .filter((g) => g.indicators.length > 0)
+  const shown = (list: Indicator[]) => list.filter((i) => families.some((f) => f.id === i.family))
+  const single = chosen.length === 1 ? chosen[0] : undefined
 
   return (
     <section aria-label="Dashboard" className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto text-xl font-semibold text-slate-100">{chosen ? chosen.nom : 'France métropolitaine'}</h2>
-        <label className="flex flex-col gap-1 text-xs text-slate-400">
-          Territoire
-          <select
-            aria-label="Territoire"
-            className="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200 focus:border-sky-500 focus:outline-none"
-            value={chosen?.code ?? ''}
-            onChange={(e) => onRegion(e.target.value || undefined)}
-          >
-            <option value="">Toute la France</option>
-            {regions.data.map((r) => (
-              <option key={r.code} value={r.code}>
-                {r.nom}
-              </option>
-            ))}
-          </select>
-        </label>
-        {chosen && (
-          <button
-            type="button"
-            className="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200 hover:border-slate-500 focus:border-sky-500 focus:outline-none"
-            onClick={() => onShowOnMap(chosen.code)}
-          >
-            Voir {chosen.nom} sur la carte
-          </button>
-        )}
-      </div>
-      {groups.length === 0 && <p className="text-sm text-slate-400">Aucune donnée publiée pour le moment.</p>}
-      {groups.map(({ family, indicators }) => (
-        <section key={family.id} aria-labelledby={`stats-${family.id}`} className="mb-8">
-          <h3 id={`stats-${family.id}`} className="mb-3 flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-300 uppercase">
-            <span aria-hidden className="inline-block size-3 rounded-full" style={{ backgroundColor: family.color }} />
-            {family.label}
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {indicators.map((i) => (
-              <KpiCard key={i.id} indicator={i} />
-            ))}
+      <Controls level={level} all={all} chosen={chosen} onChange={onChange} />
+      {chosen.length >= 2 ? (
+        <Comparison territories={chosen} indicators={shown(overview.data)} />
+      ) : (
+        <>
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <h2 className="mr-auto text-xl font-semibold text-slate-100">{single ? single.nom : 'France métropolitaine'}</h2>
+            {single && (
+              <button type="button" className={control} onClick={() => onShowOnMap(level, single.code)}>
+                Voir {single.nom} sur la carte
+              </button>
+            )}
           </div>
-          <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            {indicators.map((i) => (
-              <Charts key={i.id} indicator={i} color={family.color} regions={regions.data} chosen={chosen?.code} />
-            ))}
-          </div>
-        </section>
-      ))}
+          <FamilySections
+            families={families}
+            indicators={shown(single ? single.indicators : overview.data)}
+            territories={all}
+            chosen={single?.code}
+            by={NOUN[level].by}
+          />
+        </>
+      )}
     </section>
   )
+}
+
+const control =
+  'rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-200 hover:border-slate-500 focus:border-sky-500 focus:outline-none'
+
+/** Level, territory and the territories it is compared with. */
+function Controls({
+  level,
+  all,
+  chosen,
+  onChange,
+}: {
+  level: Level
+  all: StatsTerritory[]
+  chosen: StatsTerritory[]
+  onChange: Props['onChange']
+}) {
+  const codes = chosen.map((t) => t.code)
+  const first = chosen[0]
+  return (
+    <div className="mb-6 flex flex-wrap items-end gap-3">
+      <label className="flex flex-col gap-1 text-xs text-slate-400">
+        Niveau
+        <select
+          aria-label="Niveau"
+          className={control}
+          value={level}
+          onChange={(e) => onChange({ level: e.target.value as Level, codes: [] })}
+        >
+          <option value="region">Régions</option>
+          <option value="departement">Départements</option>
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-slate-400">
+        Territoire
+        <select
+          aria-label="Territoire"
+          className={control}
+          value={first?.code ?? ''}
+          onChange={(e) => {
+            const code = e.target.value
+            onChange({ level, codes: code ? [code, ...codes.slice(1).filter((c) => c !== code)] : [] })
+          }}
+        >
+          <option value="">Toute la France</option>
+          {all.map((t) => (
+            <option key={t.code} value={t.code}>
+              {t.nom}
+            </option>
+          ))}
+        </select>
+      </label>
+      {first && (
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          Comparer avec
+          <select
+            aria-label="Comparer avec"
+            className={control}
+            value=""
+            onChange={(e) => e.target.value && onChange({ level, codes: [...codes, e.target.value] })}
+          >
+            <option value="">Ajouter un territoire…</option>
+            {all
+              .filter((t) => !codes.includes(t.code))
+              .map((t) => (
+                <option key={t.code} value={t.code}>
+                  {t.nom}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {chosen.slice(1).map((t) => (
+        <button
+          key={t.code}
+          type="button"
+          className={control}
+          aria-label={`Retirer ${t.nom} de la comparaison`}
+          onClick={() => onChange({ level, codes: codes.filter((c) => c !== t.code) })}
+        >
+          {t.nom} <span aria-hidden>×</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The same indicators, one column per territory. */
+function Comparison({ territories, indicators }: { territories: StatsTerritory[]; indicators: Indicator[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table aria-label="Comparaison des territoires" className="w-full min-w-[32rem] border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-slate-700 text-left text-slate-400">
+            <th scope="col" className="py-2 pr-4 font-medium">
+              Indicateur
+            </th>
+            {territories.map((t) => (
+              <th key={t.code} scope="col" className="px-3 py-2 text-right font-medium text-slate-200">
+                {t.nom}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {indicators.map((i) => (
+            <tr key={i.id} className="border-b border-slate-800 align-top">
+              <th scope="row" className="py-2 pr-4 text-left font-normal">
+                <span className="block text-slate-200">{i.label}</span>
+                <span className="block text-xs text-slate-400">
+                  {i.unit} · {formatPeriod(i.period)}
+                </span>
+                <SourceList sources={i.sources} />
+              </th>
+              {territories.map((t) => {
+                const value = t.indicators.find((x) => x.id === i.id)?.value
+                return (
+                  <td key={t.code} className="px-3 py-2 text-right whitespace-nowrap text-slate-100">
+                    {value === undefined ? '—' : formatIndicatorValue(value)} <span className="text-xs text-slate-400">{i.unit}</span>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function FamilySections({
+  families,
+  indicators,
+  territories,
+  chosen,
+  by,
+}: {
+  families: Catalog['families']
+  indicators: Indicator[]
+  territories: StatsTerritory[]
+  chosen: string | undefined
+  by: string
+}) {
+  const groups = families
+    .map((family) => ({ family, indicators: indicators.filter((i) => i.family === family.id) }))
+    .filter((g) => g.indicators.length > 0)
+  if (groups.length === 0) return <p className="text-sm text-slate-400">Aucune donnée publiée pour le moment.</p>
+  return groups.map(({ family, indicators }) => (
+    <section key={family.id} aria-labelledby={`stats-${family.id}`} className="mb-8">
+      <h3 id={`stats-${family.id}`} className="mb-3 flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-300 uppercase">
+        <span aria-hidden className="inline-block size-3 rounded-full" style={{ backgroundColor: family.color }} />
+        {family.label}
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {indicators.map((i) => (
+          <KpiCard key={i.id} indicator={i} />
+        ))}
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        {indicators.map((i) => (
+          <Charts key={i.id} indicator={i} color={family.color} territories={territories} chosen={chosen} by={by} />
+        ))}
+      </div>
+    </section>
+  ))
 }
 
 function Message({ children, alert }: { children: React.ReactNode; alert?: boolean }) {
@@ -139,22 +288,29 @@ export function SourceList({ sources }: { sources: Indicator['sources'] }) {
 const axis = { fill: '#94a3b8', fontSize: 11 }
 const tooltipStyle = { backgroundColor: '#0f172a', border: '1px solid #334155', fontSize: 12 }
 
-/** The breakdown by category and the distribution by région of one indicator. */
+/** Territories drawn in a distribution chart, beyond the chosen one. */
+const MAX_BARS = 15
+
+/** The breakdown by category and the distribution by territory of one indicator. */
 function Charts({
   indicator: i,
   color,
-  regions,
+  territories,
   chosen,
+  by,
 }: {
   indicator: Indicator
   color: string
-  regions: StatsTerritory[]
+  territories: StatsTerritory[]
   chosen: string | undefined
+  by: string
 }) {
   const parts = (i.breakdown ?? []).filter((p) => p.value > 0)
-  const byRegion = regions
+  const ranked = territories
     .map((r) => ({ code: r.code, label: r.nom, value: r.indicators.find((x) => x.id === i.id)?.value ?? 0 }))
     .sort((a, b) => b.value - a.value)
+  // Many départements: the largest, and the chosen one wherever it ranks.
+  const byRegion = ranked.filter((r, rank) => rank < MAX_BARS || r.code === chosen)
   const format = (v: unknown) => `${formatIndicatorValue(Number(v))} ${i.unit}`
   return (
     <>
@@ -169,7 +325,11 @@ function Charts({
         </ChartFigure>
       )}
       {byRegion.length > 1 && (
-        <ChartFigure title={`${i.label} par région`} indicator={i} rows={byRegion.length}>
+        <ChartFigure
+          title={`${i.label} ${by}${ranked.length > byRegion.length ? ` (${MAX_BARS} premiers)` : ''}`}
+          indicator={i}
+          rows={byRegion.length}
+        >
           <BarChart data={byRegion} layout="vertical" margin={{ left: 8, right: 16 }}>
             <XAxis type="number" tick={axis} tickFormatter={(v: number) => formatIndicatorValue(v)} />
             <YAxis type="category" dataKey="label" width={150} tick={axis} />

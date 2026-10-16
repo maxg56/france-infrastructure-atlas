@@ -119,3 +119,8 @@ export async function fetchStatsOverview(signal?: AbortSignal): Promise<Indicato
 export async function fetchStatsRegions(signal?: AbortSignal): Promise<StatsTerritory[]> {
   return (await getJSON<{ regions: StatsTerritory[] }>('/api/v1/stats/regions', signal)).regions
 }
+
+/** Indicators of every département. */
+export async function fetchStatsDepartements(signal?: AbortSignal): Promise<StatsTerritory[]> {
+  return (await getJSON<{ departements: StatsTerritory[] }>('/api/v1/stats/departements', signal)).departements
+}

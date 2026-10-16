@@ -97,6 +97,46 @@
       }
      ],
      "limitations": "Gares SNCF uniquement."
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:length",
+     "label": "Longueur — Lignes ferroviaires",
+     "value": 1840.5,
+     "unit": "km"
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:density",
+     "label": "Densité — Lignes ferroviaires",
+     "value": 0.0676,
+     "unit": "km/km²"
     }
    ]
   },
@@ -197,6 +237,46 @@
       }
      ],
      "limitations": "Gares SNCF uniquement."
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:length",
+     "label": "Longueur — Lignes ferroviaires",
+     "value": 5321.2,
+     "unit": "km"
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:density",
+     "label": "Densité — Lignes ferroviaires",
+     "value": 0.0761,
+     "unit": "km/km²"
     }
    ]
   }

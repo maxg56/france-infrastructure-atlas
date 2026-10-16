@@ -91,15 +91,16 @@ export function App() {
   )
   const moved = useCallback((camera: Camera) => replace({ camera }), [replace])
 
-  const regionsList = territories.status === 'ready' ? territories.data.regions : undefined
-  // From the dashboard to the map, centred on a région.
+  const territoryList = territories.status === 'ready' ? territories.data : undefined
+  // From the dashboard to the map, centred on a région or département.
   const showOnMap = useCallback(
-    (code: string) => {
-      const region = regionsList?.find((r) => r.code === code)
+    (level: 'region' | 'departement', code: string) => {
+      const list = level === 'region' ? territoryList?.regions : territoryList?.departements
+      const target = list?.find((t) => t.code === code)
       update({ view: 'carte' })
-      if (region) setFocus({ bbox: region.bbox })
+      if (target) setFocus({ bbox: target.bbox })
     },
-    [regionsList, update],
+    [territoryList, update],
   )
 
   const changeTheme = useCallback(
@@ -205,8 +206,9 @@ export function App() {
           <Suspense fallback={<p role="status" className="p-6 text-sm text-slate-400">Chargement du dashboard…</p>}>
             <Dashboard
               catalog={catalogData}
-              region={state.stats.codes[0]}
-              onRegion={(code) => update({ stats: { level: 'region', codes: code ? [code] : [] } })}
+              level={state.stats.level}
+              codes={state.stats.codes}
+              onChange={(stats) => update({ stats })}
               onShowOnMap={showOnMap}
             />
           </Suspense>

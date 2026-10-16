@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
+	"github.com/maxg56/france-infrastructure-atlas/internal/stats"
 )
 
 // Deps are the API's collaborators.
@@ -20,7 +21,8 @@ type Deps struct {
 	// VersionTTL is how long tile ETags may lag behind a new import (default 5s).
 	VersionTTL time.Duration
 
-	versions *versionCache
+	versions   *versionCache
+	statsCache *stats.Cache
 }
 
 // New returns the API handler.
@@ -29,6 +31,7 @@ func New(d Deps) http.Handler {
 		d.VersionTTL = 5 * time.Second
 	}
 	d.versions = newVersionCache(d.VersionTTL)
+	d.statsCache = stats.NewCache()
 	mux := http.NewServeMux()
 	get(mux, "/api/health", d.health)
 	get(mux, "/api/v1/layers", d.layers)
@@ -40,6 +43,7 @@ func New(d Deps) http.Handler {
 	get(mux, "/api/v1/search", d.search)
 	get(mux, "/api/v1/stats/overview", d.statsOverview)
 	get(mux, "/api/v1/stats/regions", d.statsRegions)
+	get(mux, "/api/v1/stats/departements", d.statsDepartements)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "route inconnue : "+r.Method+" "+r.URL.Path)
 	})

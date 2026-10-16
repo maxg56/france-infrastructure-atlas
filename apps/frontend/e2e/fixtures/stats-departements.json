@@ -1,0 +1,188 @@
+{
+ "departements": [
+  {
+   "code": "07",
+   "nom": "Ardèche",
+   "indicators": [
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:length",
+     "label": "Longueur — Lignes ferroviaires",
+     "value": 312.4,
+     "unit": "km"
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:density",
+     "label": "Densité — Lignes ferroviaires",
+     "value": 0.0567,
+     "unit": "km/km²"
+    }
+   ]
+  },
+  {
+   "code": "29",
+   "nom": "Finistère",
+   "indicators": [
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:length",
+     "label": "Longueur — Lignes ferroviaires",
+     "value": 402.0,
+     "unit": "km"
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:density",
+     "label": "Densité — Lignes ferroviaires",
+     "value": 0.0598,
+     "unit": "km/km²"
+    }
+   ]
+  },
+  {
+   "code": "35",
+   "nom": "Ille-et-Vilaine",
+   "indicators": [
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:length",
+     "label": "Longueur — Lignes ferroviaires",
+     "value": 455.9,
+     "unit": "km"
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:density",
+     "label": "Densité — Lignes ferroviaires",
+     "value": 0.0671,
+     "unit": "km/km²"
+    }
+   ]
+  },
+  {
+   "code": "69",
+   "nom": "Rhône",
+   "indicators": [
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:length",
+     "label": "Longueur — Lignes ferroviaires",
+     "value": 410.7,
+     "unit": "km"
+    },
+    {
+     "layer": "rail-lignes",
+     "family": "ferroviaire",
+     "period": "2026-10-15",
+     "sources": [
+      {
+       "id": "sncf-lignes",
+       "name": "Lignes du RFN",
+       "publisher": "SNCF Réseau",
+       "license": "ODbL",
+       "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+       "sourceUrl": "https://ressources.data.sncf.com/explore/dataset/formes-des-lignes-du-rfn/"
+      }
+     ],
+     "limitations": "Longueur géodésique des tracés publiés.",
+     "id": "rail-lignes:density",
+     "label": "Densité — Lignes ferroviaires",
+     "value": 0.1265,
+     "unit": "km/km²"
+    }
+   ]
+  }
+ ]
+}
