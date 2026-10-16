@@ -106,3 +106,30 @@ layers:
       maxDistanceKm: 5
       sameAttributes: [subcategory]
       numeric: { attribute: puissance_mw, tolerance: 0.1 }
+series:
+  - id: production-electrique
+    family: production
+    label: Production d'électricité
+    unit: GWh
+    datasets: [odre-production-regionale]
+    limitations: Production annuelle injectée, par région.
+    breakdown:
+      - { key: nucleaire, label: Nucléaire }
+      - { key: thermique, label: Thermique }
+      - { key: hydraulique, label: Hydraulique }
+      - { key: eolien, label: Éolien }
+      - { key: solaire, label: Solaire }
+      - { key: bioenergies, label: Bioénergies }
+  - id: parc-installe
+    family: production
+    label: Puissance installée
+    unit: MW
+    datasets: [odre-parc-national]
+    limitations: Parc au 31 décembre.
+    breakdown:
+      - { key: nucleaire, label: Nucléaire }
+      - { key: thermique, label: Thermique fossile }
+      - { key: hydraulique, label: Hydraulique }
+      - { key: eolien, label: Éolien }
+      - { key: solaire, label: Solaire }
+      - { key: bioenergies, label: Bioénergies }

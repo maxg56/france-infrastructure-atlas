@@ -1,0 +1,7 @@
+[
+ {"annee": "2023", "code_insee_region": "84", "region": "Auvergne-Rhône-Alpes", "production_nucleaire": 76000.0, "production_thermique": 2100.0, "production_hydraulique": 24500.0, "production_eolienne": 1100.0, "production_solaire": 2300.0, "production_bioenergies": 1200.0},
+ {"annee": "2022", "code_insee_region": "84", "region": "Auvergne-Rhône-Alpes", "production_nucleaire": 70000.0, "production_thermique": 2600.0, "production_hydraulique": 20000.0, "production_eolienne": 1000.0, "production_solaire": 1900.0, "production_bioenergies": 1150.0},
+ {"annee": "2023", "code_insee_region": "11", "region": "Île-de-France", "production_nucleaire": null, "production_thermique": 963.0, "production_hydraulique": 65.0, "production_eolienne": 308.0, "production_solaire": 453.0, "production_bioenergies": 1113.0},
+ {"annee": "2023", "code_insee_region": "11", "region": "Île-de-France", "production_nucleaire": null, "production_thermique": 1.0, "production_hydraulique": 1.0, "production_eolienne": 1.0, "production_solaire": 1.0, "production_bioenergies": 1.0},
+ {"annee": "2021", "code_insee_region": "44", "region": "Grand Est", "production_nucleaire": null, "production_thermique": null, "production_hydraulique": null, "production_eolienne": null, "production_solaire": null, "production_bioenergies": null}
+]

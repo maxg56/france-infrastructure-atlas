@@ -195,3 +195,51 @@ layers:
       - { attribute: route, label: Route }
       - { attribute: gestionnaire, label: Gestionnaire }
       - { attribute: longueur_km, label: Longueur dans le département, kind: number, unit: km }
+
+# Séries statistiques du dashboard : valeurs annuelles publiées par une source,
+# par région ou pour la France entière. Une valeur absente n'est jamais
+# remplacée, et des valeurs régionales ne sont jamais additionnées en série
+# nationale. Les clés de `breakdown` sont celles émises par l'adaptateur.
+series:
+  - id: production-electrique
+    family: production
+    label: Production d'électricité
+    unit: GWh
+    datasets: [odre-production-regionale]
+    limitations: >-
+      Production annuelle par région et par filière (RTE). Une filière sans valeur
+      publiée pour une région est absente, pas nulle. Les dernières années peuvent
+      être provisoires.
+    breakdown: &filieres
+      - { key: nucleaire, label: Nucléaire }
+      - { key: thermique, label: Thermique }
+      - { key: hydraulique, label: Hydraulique }
+      - { key: eolien, label: Éolien }
+      - { key: solaire, label: Solaire }
+      - { key: bioenergies, label: Bioénergies }
+  - id: consommation-electrique
+    family: production
+    label: Consommation brute d'électricité
+    unit: GWh
+    datasets: [odre-consommation-regionale, odre-consommation-nationale]
+    limitations: >-
+      Consommation brute (non corrigée de l'aléa climatique) mesurée par RTE ;
+      la dernière année peut être provisoire.
+  - id: parc-installe
+    family: production
+    label: Puissance installée par filière
+    unit: MW
+    datasets: [odre-parc-national]
+    limitations: >-
+      Parc de production raccordé au 31 décembre de chaque année, France entière
+      (RTE) ; le thermique regroupe fioul, charbon et gaz.
+    breakdown: *filieres
+  - id: parc-eolien-solaire
+    family: production
+    label: Puissance éolienne et solaire installée
+    unit: MW
+    datasets: [odre-parc-regional]
+    limitations: Parc éolien et solaire raccordé au 31 décembre, par région ; les autres filières ne sont pas publiées par région.
+    breakdown:
+      - { key: eolien, label: Éolien }
+      - { key: solaire, label: Solaire }

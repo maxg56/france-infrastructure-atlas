@@ -193,8 +193,28 @@ export interface Indicator {
   breakdown?: { key: string; label: string; value: number }[]
 }
 
+/** A yearly series as published: a missing year has no point. */
+export interface Series {
+  id: string
+  family: string
+  label: string
+  unit: string
+  /** "first/last" period covered. */
+  period: string
+  sources: StatSource[]
+  limitations: string
+  points: { period: string; value: number; breakdown?: { key: string; label: string; value: number }[] }[]
+}
+
 export interface StatsTerritory {
   code: string
   nom: string
   indicators: Indicator[]
+  /** Published series; empty when none exists for the territory. */
+  series: Series[]
+}
+
+export interface StatsNational {
+  indicators: Indicator[]
+  series: Series[]
 }

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"os"
 	"time"
 
@@ -56,10 +57,26 @@ type Record struct {
 	Attributes  map[string]any
 }
 
+// Point is one value of a statistical series (production, consumption…),
+// published like Infrastructures but without a location.
+type Point struct {
+	// Series is the catalog series id.
+	Series string
+	// Territory is a région or département code; "" for the whole of France.
+	Territory string
+	// Period is ISO 8601, e.g. "2023".
+	Period string
+	// Key names the component (a filière…); "" for a single value.
+	Key   string
+	Value float64
+}
+
 // Sink receives parsed records.
 type Sink interface {
 	// Emit stages a record for import.
 	Emit(Record) error
+	// EmitPoint stages a value of a statistical series.
+	EmitPoint(Point) error
 	// Skip counts a source row deliberately left out (out of scope, aggregated…).
 	Skip(reason string)
 }
@@ -309,11 +326,13 @@ func finishJob(ctx context.Context, pool *pgxpool.Pool, res Result, finished tim
 
 // stage validates records in memory before they reach the database.
 type stage struct {
-	whitelist map[string]bool
-	seen      map[string]bool
-	rows      [][]any
-	skipped   int
-	rejected  int
+	whitelist  map[string]bool
+	seen       map[string]bool
+	rows       [][]any
+	seenPoints map[Point]bool
+	points     [][]any
+	skipped    int
+	rejected   int
 }
 
 func newStage(attributes []string) *stage {
@@ -321,7 +340,19 @@ func newStage(attributes []string) *stage {
 	for _, a := range attributes {
 		wl[a] = true
 	}
-	return &stage{whitelist: wl, seen: map[string]bool{}}
+	return &stage{whitelist: wl, seen: map[string]bool{}, seenPoints: map[Point]bool{}}
+}
+
+func (s *stage) EmitPoint(p Point) error {
+	key := p
+	key.Value = 0
+	if p.Series == "" || p.Period == "" || math.IsNaN(p.Value) || math.IsInf(p.Value, 0) || s.seenPoints[key] {
+		s.rejected++
+		return nil
+	}
+	s.seenPoints[key] = true
+	s.points = append(s.points, []any{p.Series, p.Territory, p.Period, p.Key, p.Value})
+	return nil
 }
 
 func (s *stage) Skip(string) { s.skipped++ }
@@ -442,8 +473,9 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, o 
 		`SELECT count(*) FROM resolved WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)`).Scan(&valid); err != nil {
 		return err
 	}
+	valid += len(s.points)
 	if valid == 0 {
-		return public("aucune infrastructure valide : publication annulée", nil)
+		return public("aucun objet ni aucune valeur valide : publication annulée", nil)
 	}
 	// Checked before writing any row: a doomed version costs no writes.
 	if err := validateVolume(ctx, tx, meta.ID, valid, o); err != nil {
@@ -463,6 +495,19 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, o 
 	}
 	res.Imported = int(tag.RowsAffected())
 	res.Rejected += len(s.rows) - res.Imported
+	if len(s.points) > 0 {
+		points := make([][]any, len(s.points))
+		for i, p := range s.points {
+			points[i] = append([]any{versionID, meta.ID}, p...)
+		}
+		n, err := tx.CopyFrom(ctx, pgx.Identifier{"series_points"},
+			[]string{"version_id", "dataset_id", "series", "territory", "period", "key", "value"},
+			pgx.CopyFromRows(points))
+		if err != nil {
+			return fmt.Errorf("insert series points: %w", err)
+		}
+		res.Imported += int(n)
+	}
 	if err := tx.QueryRow(ctx,
 		`SELECT count(*) FROM resolved WHERE repaired AND geom IS NOT NULL AND NOT ST_IsEmpty(geom)`,
 	).Scan(&res.Repaired); err != nil {
@@ -494,9 +539,9 @@ func validateVolume(ctx context.Context, tx pgx.Tx, dataset string, imported int
 	}
 	var previous int
 	err := tx.QueryRow(ctx, `
-		SELECT count(*) FROM infrastructures i
-		JOIN datasets d ON d.id = i.dataset_id AND i.version_id = d.published_version_id
-		WHERE d.id = $1`, dataset).Scan(&previous)
+		SELECT (SELECT count(*) FROM infrastructures i WHERE i.version_id = d.published_version_id)
+			+ (SELECT count(*) FROM series_points p WHERE p.version_id = d.published_version_id)
+		FROM datasets d WHERE d.id = $1`, dataset).Scan(&previous)
 	if err != nil {
 		return err
 	}

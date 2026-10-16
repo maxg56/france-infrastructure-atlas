@@ -1,0 +1,4 @@
+[
+ {"annee": "2024", "parc_nucleaire": 61370, "parc_thermique_fossile": 17472.09689, "parc_fioul": "2991,305", "parc_hydraulique": 25717.7121, "parc_solaire": 24496, "parc_eolien": 24491, "parc_bioenergie": 2280.929741},
+ {"annee": "2025", "parc_nucleaire": 62990, "parc_thermique_fossile": 17260.73139, "parc_fioul": "2974,165", "parc_hydraulique": 25746.69432, "parc_solaire": 30437, "parc_eolien": 25789, "parc_bioenergie": 2295.006141}
+]

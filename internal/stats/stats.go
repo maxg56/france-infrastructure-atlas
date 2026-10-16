@@ -54,11 +54,20 @@ type Indicator struct {
 	Breakdown []Part `json:"breakdown,omitempty"`
 }
 
-// Territory is a région (or département) with its indicators.
+// Territory is a région (or département) with its indicators and series.
 type Territory struct {
 	Code       string      `json:"code"`
 	Nom        string      `json:"nom"`
 	Indicators []Indicator `json:"indicators"`
+	// Series holds the territory's published series; none is ever derived.
+	Series []Series `json:"series"`
+}
+
+// National is the whole of France: indicators and national series (regional
+// values are never summed into a national series).
+type National struct {
+	Indicators []Indicator `json:"indicators"`
+	Series     []Series    `json:"series"`
 }
 
 // Service computes indicators for the catalog's layers.
@@ -74,7 +83,7 @@ type Service struct {
 type Level string
 
 const (
-	National     Level = ""
+	Country      Level = ""
 	Regions      Level = "regions"
 	Departements Level = "departements"
 )
@@ -108,15 +117,23 @@ type figures struct {
 	areas map[string]float64
 }
 
-// Overview returns the national indicators.
-func (s Service) Overview(ctx context.Context) ([]Indicator, error) {
-	f, err := s.figures(ctx, National)
+// Overview returns the national indicators and series.
+func (s Service) Overview(ctx context.Context) (National, error) {
+	f, err := s.figures(ctx, Country)
 	if err != nil {
-		return nil, err
+		return National{}, err
 	}
-	out := []Indicator{}
+	out := National{Indicators: []Indicator{}}
 	for _, d := range f.layers {
-		out = append(out, d.indicators(f.areas[""], func(row) bool { return true })...)
+		out.Indicators = append(out.Indicators, d.indicators(f.areas[""], func(row) bool { return true })...)
+	}
+	series, err := s.series(ctx)
+	if err != nil {
+		return National{}, err
+	}
+	out.Series = series[""]
+	if out.Series == nil {
+		out.Series = []Series{}
 	}
 	return out, nil
 }
@@ -132,8 +149,16 @@ func (s Service) Territories(ctx context.Context, level Level, code string) ([]T
 	if err != nil {
 		return nil, err
 	}
+	series, err := s.series(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range territories {
 		t := &territories[i]
+		t.Series = []Series{}
+		if level == Regions && series[t.Code] != nil {
+			t.Series = series[t.Code]
+		}
 		t.Indicators = []Indicator{}
 		for _, d := range f.layers {
 			t.Indicators = append(t.Indicators, d.indicators(f.areas[t.Code], func(r row) bool { return r.territory == t.Code })...)
@@ -211,7 +236,7 @@ func (s Service) compute(ctx context.Context, level Level) (figures, error) {
 // part of each line inside it counts.
 func (s Service) aggregate(ctx context.Context, layer catalog.Layer, level Level) ([]row, error) {
 	territory := "''"
-	if level != National {
+	if level != Country {
 		territory = "coalesce(" + level.column() + ", '')"
 	}
 	sumAttr := ""
@@ -261,7 +286,7 @@ func (s Service) aggregate(ctx context.Context, layer catalog.Layer, level Level
 		FROM published_infrastructures
 		WHERE layer = $1
 		GROUP BY 1, 2`
-	if level != National {
+	if level != Country {
 		lengthSQL = `
 			SELECT t.code, coalesce(i.subcategory, ''),
 				coalesce(sum(ST_Length(ST_Intersection(i.geom, t.geom)::geography)), 0) / 1000, 0
@@ -286,7 +311,7 @@ func collect(byKey map[[2]string]*row, order [][2]string) []row {
 // ellipsoid; the national area is that of all régions.
 func (s Service) areas(ctx context.Context, level Level) (map[string]float64, error) {
 	sql := `SELECT '', coalesce(sum(ST_Area(geom::geography)), 0) / 1e6 FROM regions`
-	if level != National {
+	if level != Country {
 		sql = `SELECT code, ST_Area(geom::geography) / 1e6 FROM ` + string(level)
 	}
 	rows, err := s.Pool.Query(ctx, sql)

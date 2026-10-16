@@ -40,10 +40,31 @@ const (
 	FilterBool  FilterKind = "boolean"
 )
 
-// Catalog is the whole set of Familles and Couches.
+// Catalog is the whole set of Familles and Couches, and the statistical
+// series shown by the dashboard.
 type Catalog struct {
 	Families []Family `json:"families" yaml:"families"`
 	Layers   []Layer  `json:"layers" yaml:"layers"`
+	Series   []Series `json:"-" yaml:"series"`
+}
+
+// Series is a statistical series (production, consumption, capacity) whose
+// values a source publishes by year and territory.
+type Series struct {
+	ID          string   `yaml:"id"`
+	Family      string   `yaml:"family"`
+	Label       string   `yaml:"label"`
+	Unit        string   `yaml:"unit"`
+	Datasets    []string `yaml:"datasets"`
+	Limitations string   `yaml:"limitations"`
+	// Breakdown lists the components of each value (filières…), in order.
+	Breakdown []SeriesKey `yaml:"breakdown"`
+}
+
+// SeriesKey is one component of a series.
+type SeriesKey struct {
+	Key   string `yaml:"key"`
+	Label string `yaml:"label"`
 }
 
 // Family groups layers and carries their shared colour.
@@ -377,6 +398,25 @@ func (c *Catalog) validate() error {
 			default:
 				errs = append(errs, fmt.Errorf("layer %q: filter %q has unknown kind %q", l.ID, f.Attribute, f.Kind))
 			}
+		}
+	}
+	series := map[string]bool{}
+	for _, sr := range c.Series {
+		switch {
+		case !enumValueShape.MatchString(sr.ID) || series[sr.ID]:
+			errs = append(errs, fmt.Errorf("series %q: missing, malformed or duplicate id", sr.ID))
+		case !families[sr.Family]:
+			errs = append(errs, fmt.Errorf("series %q: unknown family %q", sr.ID, sr.Family))
+		case sr.Label == "" || sr.Unit == "" || sr.Limitations == "" || len(sr.Datasets) == 0:
+			errs = append(errs, fmt.Errorf("series %q: label, unit, limitations and datasets are required", sr.ID))
+		}
+		series[sr.ID] = true
+		keys := map[string]bool{}
+		for _, k := range sr.Breakdown {
+			if !enumValueShape.MatchString(k.Key) || keys[k.Key] || k.Label == "" {
+				errs = append(errs, fmt.Errorf("series %q: breakdown key %q: malformed, duplicate or without label", sr.ID, k.Key))
+			}
+			keys[k.Key] = true
 		}
 	}
 	return errors.Join(errs...)

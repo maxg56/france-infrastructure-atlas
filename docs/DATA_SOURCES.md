@@ -154,6 +154,41 @@ seule chaussée `G` est conservée.
   lecteur shapefile ne l'expose pas) ; aucune n'a été observée dans le
   millésime 2025.
 
+## Séries électriques annuelles — ODRE
+
+Cinq tables annuelles d'ODRE alimentent les séries historiques du dashboard
+(adaptateur générique `odre.SeriesAdapter`, une table par Dataset). Statut
+**approved** pour les cinq.
+
+| Dataset | Table ODRE | Contenu | Unité |
+|---------|------------|---------|-------|
+| `odre-production-regionale` | [prod-region-annuelle-filiere](https://odre.opendatasoft.com/explore/dataset/prod-region-annuelle-filiere/) | Production par région et filière, depuis 2008 | GWh |
+| `odre-consommation-regionale` | [consommation-annuelle-brute-regionale](https://odre.opendatasoft.com/explore/dataset/consommation-annuelle-brute-regionale/) | Consommation brute d'électricité par région (RTE) | GWh |
+| `odre-consommation-nationale` | [consommation-annuelle-brute](https://odre.opendatasoft.com/explore/dataset/consommation-annuelle-brute/) | Consommation brute d'électricité, France | GWh |
+| `odre-parc-national` | [parc-prod-par-filiere](https://odre.opendatasoft.com/explore/dataset/parc-prod-par-filiere/) | Parc installé par filière au 31 décembre, France | MW |
+| `odre-parc-regional` | [parc-regional-annuel-prod-eolien-solaire](https://odre.opendatasoft.com/explore/dataset/parc-regional-annuel-prod-eolien-solaire/) | Parc éolien et solaire installé par région | MW |
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | ODRE (RTE ; GRTgaz/NaTran et Teréga pour les colonnes gaz, non importées) |
+| Licence       | Licence Ouverte v2.0 (Etalab) |
+| Fréquence     | Annuelle (tables mises à jour en début d'année) ; vérifiée mensuellement |
+| Couverture    | Régions métropolitaines (Corse comprise) ou France entière ; outre-mer ignoré |
+| Données       | Statistiques agrégées, sans géométrie ni information sur les ouvrages |
+| Import        | `worker import <dataset>` |
+
+**Aucune série inventée.** Une valeur absente (`null`) n'est pas remplacée par
+zéro : l'année ou la filière manque simplement. Une ligne sans aucune valeur
+est comptée comme *ignorée*. Les séries nationales viennent de tables
+nationales : les valeurs régionales ne sont jamais additionnées. Seules les
+colonnes numériques sont lues ; le détail fioul / charbon / gaz du parc
+national (publié en texte) n'est pas importé, il est compris dans le
+thermique fossile.
+
+**Limites connues.** Les dernières années peuvent être provisoires (colonne
+`statut_rte`, non importée). Le parc n'est publié par région que pour
+l'éolien et le solaire. Aucune série n'existe à l'échelle départementale.
+
 ## Lignes du réseau de transport d'électricité — RTE (non utilisé)
 
 Jeux examinés : `lignes-aeriennes-rte-nv`, `lignes-souterraines-rte-nv`

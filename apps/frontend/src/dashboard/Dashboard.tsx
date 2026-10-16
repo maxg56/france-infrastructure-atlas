@@ -1,9 +1,9 @@
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
-import type { Catalog, Indicator, StatsTerritory } from '../api/types'
+import type { Catalog, Indicator, Series, StatsTerritory } from '../api/types'
 import type { ViewState } from '../state/viewState'
 import { useApi } from '../api/useApi'
-import { formatIndicatorValue, formatPeriod } from './format'
+import { formatIndicatorValue, formatPeriod, withGaps } from './format'
 
 type Level = ViewState['stats']['level']
 
@@ -49,7 +49,7 @@ export function Dashboard({ catalog, level, codes, onChange, onShowOnMap }: Prop
     <section aria-label="Dashboard" className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-8">
       <Controls level={level} all={all} chosen={chosen} onChange={onChange} />
       {chosen.length >= 2 ? (
-        <Comparison territories={chosen} indicators={shown(overview.data)} />
+        <Comparison territories={chosen} indicators={shown(overview.data.indicators)} />
       ) : (
         <>
           <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -62,10 +62,15 @@ export function Dashboard({ catalog, level, codes, onChange, onShowOnMap }: Prop
           </div>
           <FamilySections
             families={families}
-            indicators={shown(single ? single.indicators : overview.data)}
+            indicators={shown(single ? single.indicators : overview.data.indicators)}
             territories={all}
             chosen={single?.code}
             by={NOUN[level].by}
+          />
+          <SeriesSection
+            series={single ? single.series : overview.data.series}
+            families={families}
+            territory={single ? single.nom : 'la France'}
           />
         </>
       )}
@@ -366,6 +371,61 @@ function ChartFigure({
         <ResponsiveContainer width="100%" height="100%">
           {children}
         </ResponsiveContainer>
+      </div>
+    </figure>
+  )
+}
+
+/** Historical series of the territory, as published (nothing interpolated). */
+function SeriesSection({
+  series,
+  families,
+  territory,
+}: {
+  series: Series[]
+  families: Catalog['families']
+  territory: string
+}) {
+  return (
+    <section aria-labelledby="stats-series" className="mb-8">
+      <h3 id="stats-series" className="mb-3 text-sm font-semibold tracking-wide text-slate-300 uppercase">
+        Évolution
+      </h3>
+      {series.length === 0 ? (
+        <p className="text-sm text-slate-400">Aucune série historique publiée pour {territory}.</p>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {series.map((s) => (
+            <SeriesChart key={s.id} series={s} color={families.find((f) => f.id === s.family)?.color ?? '#94a3b8'} />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SeriesChart({ series: s, color }: { series: Series; color: string }) {
+  const format = (v: unknown) => `${formatIndicatorValue(Number(v))} ${s.unit}`
+  return (
+    <figure aria-label={`Évolution — ${s.label}`} className="rounded border border-slate-800 bg-slate-900 p-3">
+      <figcaption className="mb-2 text-sm text-slate-300">
+        {s.label} <span className="text-xs text-slate-500">({s.unit} · {formatPeriod(s.period)})</span>
+      </figcaption>
+      <div style={{ height: 220 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={withGaps(s.points)} margin={{ left: 8, right: 16, top: 8 }}>
+            <CartesianGrid stroke="#1e293b" vertical={false} />
+            <XAxis dataKey="period" tick={axis} />
+            <YAxis tick={axis} width={64} tickFormatter={(v: number) => formatIndicatorValue(v)} />
+            <Tooltip formatter={format} contentStyle={tooltipStyle} />
+            {/* Years without a value are gaps, never joined. */}
+            <Line dataKey="value" name={s.label} stroke={color} strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-2 flex flex-col gap-1">
+        <SourceList sources={s.sources} />
+        <p className="text-xs text-slate-500">{s.limitations}</p>
       </div>
     </figure>
   )

@@ -37,6 +37,12 @@ var registry = sync.OnceValue(func() []ingestion.Scheduled {
 		{Adapter: sncf.NewStationsAdapter(sncf.PortalURL), Every: week, Options: []ingestion.Option{ingestion.MinCount(2000)}},
 		// Yearly reference.
 		{Adapter: rrn.NewAdapter(rrn.DataGouvURL), Every: month, Options: []ingestion.Option{ingestion.MinCount(400)}},
+		// Yearly electricity statistics (series of the dashboard).
+		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.RegionalProduction), Every: month, Options: []ingestion.Option{ingestion.MinCount(500)}},
+		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.RegionalConsumption), Every: month, Options: []ingestion.Option{ingestion.MinCount(100)}},
+		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.NationalConsumption), Every: month, Options: []ingestion.Option{ingestion.MinCount(15)}},
+		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.NationalCapacity), Every: month, Options: []ingestion.Option{ingestion.MinCount(50)}},
+		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.RegionalCapacity), Every: month, Options: []ingestion.Option{ingestion.MinCount(300)}},
 	}
 })
 

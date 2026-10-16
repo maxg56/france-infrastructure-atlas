@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatIndicatorValue, formatPeriod } from './format'
+import { formatIndicatorValue, formatPeriod, withGaps } from './format'
 
 describe('indicator formatting', () => {
   it('words the period with the precision it has', () => {
@@ -13,5 +13,25 @@ describe('indicator formatting', () => {
     expect(formatIndicatorValue(61370).replace(/\s/g, ' ')).toBe('61 370')
     expect(formatIndicatorValue(12.345)).toBe('12,3')
     expect(formatIndicatorValue(0.5)).toBe('0,5')
+  })
+})
+
+describe('yearly series', () => {
+  it('shows a missing year as a gap, never an interpolated value', () => {
+    expect(
+      withGaps([
+        { period: '2019', value: 1 },
+        { period: '2021', value: 3 },
+      ]),
+    ).toEqual([
+      { period: '2019', value: 1 },
+      { period: '2020', value: null },
+      { period: '2021', value: 3 },
+    ])
+  })
+
+  it('leaves non-yearly periods as they are', () => {
+    const monthly = [{ period: '2024-01', value: 1 }, { period: '2024-03', value: 2 }]
+    expect(withGaps(monthly)).toEqual(monthly)
   })
 })

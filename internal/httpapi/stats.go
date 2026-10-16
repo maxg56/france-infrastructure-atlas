@@ -13,13 +13,13 @@ func (d Deps) statsService() stats.Service {
 }
 
 func (d Deps) statsOverview(w http.ResponseWriter, r *http.Request) {
-	indicators, err := d.statsService().Overview(r.Context())
+	national, err := d.statsService().Overview(r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "stats overview", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "erreur lors du calcul des indicateurs")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"indicators": indicators})
+	writeJSON(w, http.StatusOK, national)
 }
 
 func (d Deps) statsRegions(w http.ResponseWriter, r *http.Request) {

@@ -28,3 +28,17 @@ const small = new Intl.NumberFormat('fr-FR', { maximumSignificantDigits: 3 })
 export function formatIndicatorValue(value: number): string {
   return Math.abs(value) >= 100 ? large.format(value) : small.format(value)
 }
+
+/** Yearly points with every missing year in between as null: a gap in the chart. */
+export function withGaps<P extends { period: string; value: number }>(points: P[]): { period: string; value: number | null }[] {
+  if (!points.every((p) => /^\d{4}$/.test(p.period))) return points
+  const out: { period: string; value: number | null }[] = []
+  for (const p of points) {
+    const last = out.at(-1)
+    for (let year = last ? Number(last.period) + 1 : Number(p.period); year < Number(p.period); year++) {
+      out.push({ period: String(year), value: null })
+    }
+    out.push({ period: p.period, value: p.value })
+  }
+  return out
+}

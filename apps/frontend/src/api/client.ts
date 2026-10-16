@@ -5,10 +5,10 @@ import type {
   DatasetInfo,
   InfrastructureDetail,
   InfrastructurePage,
-  Indicator,
   InfrastructureResult,
   PlaceResult,
   SearchResults,
+  StatsNational,
   StatsTerritory,
   Territories,
 } from './types'
@@ -110,9 +110,10 @@ export function fetchInfrastructure(id: string, signal?: AbortSignal): Promise<I
   return getJSON<InfrastructureDetail>(`/api/v1/infrastructures/${encodeURIComponent(id)}`, signal)
 }
 
-/** National indicators. */
-export async function fetchStatsOverview(signal?: AbortSignal): Promise<Indicator[]> {
-  return (await getJSON<{ indicators: Indicator[] }>('/api/v1/stats/overview', signal)).indicators
+/** National indicators and series. */
+export async function fetchStatsOverview(signal?: AbortSignal): Promise<StatsNational> {
+  const body = await getJSON<Partial<StatsNational>>('/api/v1/stats/overview', signal)
+  return { indicators: body.indicators ?? [], series: body.series ?? [] }
 }
 
 /** Indicators of every région. */

@@ -30,6 +30,7 @@ docker compose -f compose.dev.yaml exec api /app/worker import odre-registre-pro
 docker compose -f compose.dev.yaml exec api /app/worker import sncf-lignes
 docker compose -f compose.dev.yaml exec api /app/worker import sncf-gares
 docker compose -f compose.dev.yaml exec api /app/worker import rrn-routes
+docker compose -f compose.dev.yaml exec api /app/worker import odre-production-regionale   # séries : voir docs/DATA_SOURCES.md
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
 docker compose -f compose.dev.yaml exec api /app/worker import --force <source>  # publie malgré une baisse de volume attendue
 ```
@@ -94,8 +95,8 @@ Deux seams, et seulement deux :
 | `GET /api/v1/tiles/{layer}/{z}/{x}/{y}` | Tuile vectorielle (MVT) d'une couche, mêmes filtres que `/infrastructures` ; `204` si vide ; `ETag` lié à la version publiée des Datasets (revalidation `304`) |
 | `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
 | `GET /api/v1/search?q=` | Recherche sans tenir compte de la casse ni des accents : lieux (`results` : régions, départements, communes, 10 au plus) et Infrastructures des couches du catalogue dont le nom contient `q` (`infrastructures` : 5 au plus, noms commençant par `q` d'abord) |
-| `GET /api/v1/stats/overview` | Indicateurs nationaux du dashboard : par couche publiée, nombre d'objets et somme de l'attribut de taille (puissance…), ventilés par sous-catégorie ; pour les couches linéaires, longueur géodésique (km, la partie de chaque tracé dans le territoire) et densité (km/km²). Chaque indicateur porte `value`, `unit`, `period` (ISO 8601 : date d'état des données, année ou intervalle `a/b`), `sources[]` et `limitations` |
-| `GET /api/v1/stats/regions` | Les mêmes indicateurs pour chaque région (`?region=` : une seule ; `404` si inconnue) |
+| `GET /api/v1/stats/overview` | Indicateurs nationaux du dashboard : par couche publiée, nombre d'objets et somme de l'attribut de taille (puissance…), ventilés par sous-catégorie ; pour les couches linéaires, longueur géodésique (km, la partie de chaque tracé dans le territoire) et densité (km/km²). Chaque indicateur porte `value`, `unit`, `period` (ISO 8601 : date d'état des données, année ou intervalle `a/b`), `sources[]` et `limitations`. `series` : séries annuelles nationales publiées (parc installé, consommation), chacune avec `unit`, `period` (`première/dernière` année), `sources[]`, `limitations` et `points` (`period`, `value`, `breakdown`) |
+| `GET /api/v1/stats/regions` | Les mêmes indicateurs pour chaque région (`?region=` : une seule ; `404` si inconnue), avec ses séries publiées (`series`, vide s'il n'y en a pas) |
 | `GET /api/v1/stats/departements` | Les mêmes indicateurs pour chaque département (`?departement=`) |
 | `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `q` (nom contenant le texte, sans casse ni accents), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 

@@ -134,5 +134,39 @@
    "value": 0.0505,
    "unit": "km/km²"
   }
+ ],
+ "series": [
+  {
+   "id": "parc-installe",
+   "family": "production",
+   "label": "Puissance installée par filière",
+   "unit": "MW",
+   "period": "2023/2025",
+   "sources": [
+    {
+     "id": "odre-parc-national",
+     "name": "Parc national annuel de production par filière",
+     "publisher": "ODRE (RTE, GRTgaz, Teréga et gestionnaires de réseaux)",
+     "license": "Licence Ouverte v2.0 (Etalab)",
+     "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+     "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/parc-prod-par-filiere/"
+    }
+   ],
+   "limitations": "Parc au 31 décembre.",
+   "points": [
+    {
+     "period": "2023",
+     "value": 158000.5
+    },
+    {
+     "period": "2024",
+     "value": 161500.2
+    },
+    {
+     "period": "2025",
+     "value": 164518.43
+    }
+   ]
+  }
  ]
 }

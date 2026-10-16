@@ -138,7 +138,8 @@
      "value": 0.0676,
      "unit": "km/km²"
     }
-   ]
+   ],
+   "series": []
   },
   {
    "code": "84",
@@ -277,6 +278,40 @@
      "label": "Densité — Lignes ferroviaires",
      "value": 0.0761,
      "unit": "km/km²"
+    }
+   ],
+   "series": [
+    {
+     "id": "production-electrique",
+     "family": "production",
+     "label": "Production d'électricité",
+     "unit": "GWh",
+     "period": "2008/2025",
+     "sources": [
+      {
+       "id": "odre-production-regionale",
+       "name": "Production régionale annuelle par filière",
+       "publisher": "ODRE (RTE, GRTgaz, Teréga et gestionnaires de réseaux)",
+       "license": "Licence Ouverte v2.0 (Etalab)",
+       "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+       "sourceUrl": "https://odre.opendatasoft.com/explore/dataset/prod-region-annuelle-filiere/"
+      }
+     ],
+     "limitations": "Production annuelle par région.",
+     "points": [
+      {
+       "period": "2008",
+       "value": 98000
+      },
+      {
+       "period": "2016",
+       "value": 101000
+      },
+      {
+       "period": "2025",
+       "value": 107200
+      }
+     ]
     }
    ]
   }
