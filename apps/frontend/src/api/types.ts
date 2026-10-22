@@ -45,10 +45,17 @@ export interface Layer {
 }
 
 export interface LayerStyle {
-  /** Point symbol area proportional to a numeric attribute, from 0 to max. */
-  sizeBy?: { attribute: string; max: number }
+  /**
+   * Point symbol area proportional to a numeric attribute, from 0 to max; or,
+   * with sizes, a share of the default size by value of an enum filter attribute.
+   */
+  sizeBy?: { attribute: string; max: number } | { attribute: string; sizes: { value: string; scale: number }[] }
   /** Colour by value of an enum filter attribute; others use the family colour. */
   colorBy?: { attribute: string; colors: { value: string; color: string }[] }
+  /** Icon of the layer's points, drawn on the disc (one of the atlas's icons). */
+  icon?: string
+  /** Icon by value of an enum filter attribute; others use icon. */
+  iconBy?: { attribute: string; icons: { value: string; icon: string }[] }
 }
 
 export interface Catalog {

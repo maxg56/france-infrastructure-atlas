@@ -1,5 +1,6 @@
 import type { Feature } from 'geojson'
 import type {
+  CircleLayerSpecification,
   ExpressionSpecification,
   GeoJSONSource,
   LayerSpecification,
@@ -12,6 +13,8 @@ import type {
 import { fetchInfrastructuresInView, type QueryParams } from '../api/client'
 import type { Family, Layer } from '../api/types'
 import type { LayerStatus } from '../layers/status'
+import { colorExpression, colorOfFamily, hasIcon, iconOfImage, pointSymbol } from './symbol'
+import { ICON_PIXEL_RATIO, iconImage } from './icons/raster'
 import { type BBox, type LoadedArea, padBBox, shouldFetch } from './viewport'
 
 const LABEL_FONT = ['Montserrat Medium', 'Open Sans Bold', 'Noto Sans Regular']
@@ -64,34 +67,6 @@ const keyOf = (params: QueryParams) =>
 const baseKeyOf = (params: QueryParams) =>
   keyOf(Object.fromEntries(Object.entries(params).filter(([k]) => !k.startsWith('attr.'))))
 
-/** Feature colour: by value of the catalog's colorBy attribute, else the family colour. */
-function colorExpression(layer: Layer, familyColor: string): ExpressionSpecification | string {
-  const colorBy = layer.style?.colorBy
-  if (!colorBy || colorBy.colors.length === 0) return familyColor
-  // The spread "label, output" pairs are beyond what the expression type can describe.
-  return [
-    'match',
-    ['get', colorBy.attribute],
-    ...colorBy.colors.flatMap((c) => [c.value, c.color]),
-    familyColor,
-  ] as unknown as ExpressionSpecification
-}
-
-/** Circle radius: area proportional to the attribute (radius ∝ √value). */
-function pointRadius(layer: Layer): ExpressionSpecification | number {
-  const sizeBy = layer.style?.sizeBy
-  if (!sizeBy) return 6
-  return [
-    'interpolate',
-    ['linear'],
-    ['sqrt', ['max', ['to-number', ['get', sizeBy.attribute], 0], 0]],
-    0,
-    4,
-    Math.sqrt(sizeBy.max),
-    20,
-  ]
-}
-
 /** Whether the feature's extent intersects the box. */
 function inBounds(f: Feature, [w, s, e, n]: BBox): boolean {
   let minX = Infinity
@@ -122,23 +97,33 @@ function tileURL(layer: Layer, params: QueryParams): string {
   return `${window.location.origin}/api/v1/tiles/${encodeURIComponent(layer.id)}/{z}/{x}/{y}${query ? `?${query}` : ''}`
 }
 
-/** Map layer ids drawn for a catalog layer. */
+/**
+ * Map layer ids drawn for a catalog layer. Points with an icon are a disc
+ * and the icon on it: the icon layer is the one pointers and the keyboard query.
+ */
 function drawnLayers(layer: Layer): { id: string; interactive: boolean }[] {
   const id = sourceId(layer)
-  if (layer.renderMode === 'features' && layer.geometryType === 'point') {
-    return [
-      { id: `${id}:clusters`, interactive: false },
-      { id: `${id}:cluster-count`, interactive: false },
-      { id: `${id}:points`, interactive: true },
-    ]
-  }
   if (layer.geometryType === 'polygon') {
     return [
       { id: `${id}:fill`, interactive: true },
       { id: `${id}:outline`, interactive: false },
     ]
   }
-  return [{ id: `${id}:${layer.geometryType === 'line' ? 'lines' : 'points'}`, interactive: true }]
+  if (layer.geometryType === 'line') return [{ id: `${id}:lines`, interactive: true }]
+  const clusters =
+    layer.renderMode === 'features'
+      ? [
+          { id: `${id}:clusters`, interactive: false },
+          { id: `${id}:cluster-count`, interactive: false },
+        ]
+      : []
+  const points = hasIcon(layer)
+    ? [
+        { id: `${id}:points`, interactive: false },
+        { id: `${id}:icons`, interactive: true },
+      ]
+    : [{ id: `${id}:points`, interactive: true }]
+  return [...clusters, ...points]
 }
 
 /**
@@ -151,6 +136,14 @@ export class FeatureLayerManager {
   private readonly active = new Map<string, Active>()
   private readonly onMoveEnd = () => this.refreshAll()
   private readonly onSourceData = (e: { sourceId?: string }) => this.tileStatus(e.sourceId)
+  /**
+   * Icons are added when a layer first asks for them: a new style (basemap
+   * switch) has none, and gets them again as the carried-over layers ask.
+   */
+  private readonly resolveImage = (id: string) => {
+    const icon = iconOfImage(id)
+    if (icon && !this.map.hasImage(id)) this.map.addImage(id, iconImage(icon), { sdf: true, pixelRatio: ICON_PIXEL_RATIO })
+  }
   private readonly onError = (e: { sourceId?: string; error?: { message: string } }) => {
     const entry = [...this.active.values()].find((a) => sourceId(a.layer) === e.sourceId)
     if (entry?.layer.renderMode === 'tiles') {
@@ -200,6 +193,7 @@ export class FeatureLayerManager {
     map.on('moveend', this.onMoveEnd)
     map.on('click', this.onClick)
     map.on('sourcedata', this.onSourceData)
+    map.setMissingStyleImageResolver(this.resolveImage)
     map.on('error', this.onError)
   }
 
@@ -225,8 +219,7 @@ export class FeatureLayerManager {
     for (const { layer, params, filter } of wanted.values()) {
       const entry = this.active.get(layer.id)
       if (!entry) {
-        const color = families.find((f) => f.id === layer.family)?.color ?? '#94a3b8'
-        this.add({ layer, color, params, paramsKey: keyOf(params), filter, handlers: [], features: [] })
+        this.add({ layer, color: colorOfFamily(families, layer), params, paramsKey: keyOf(params), filter, handlers: [], features: [] })
         continue
       }
       if (entry.paramsKey === keyOf(params)) continue
@@ -296,6 +289,7 @@ export class FeatureLayerManager {
     this.map.off('moveend', this.onMoveEnd)
     this.map.off('click', this.onClick)
     this.map.off('sourcedata', this.onSourceData)
+    this.map.setMissingStyleImageResolver(null)
     this.map.off('error', this.onError)
     for (const entry of this.active.values()) entry.controller?.abort()
     this.active.clear()
@@ -380,20 +374,7 @@ export class FeatureLayerManager {
           paint: { 'text-color': '#0f172a' },
         })
       }
-      specs.push({
-        ...common,
-        id: `${id}:points`,
-        type: 'circle',
-        filter: UNCLUSTERED,
-        paint: {
-          'circle-color': color,
-          'circle-opacity': 0.9,
-          'circle-radius': pointRadius(layer),
-          'circle-stroke-color': '#0f172a',
-          'circle-stroke-width': 1.5,
-        },
-      })
-      return specs
+      return [...specs, ...this.pointSpecs(entry, { ...common, filter: UNCLUSTERED })]
     }
     if (layer.geometryType === 'line') {
       return [
@@ -416,18 +397,46 @@ export class FeatureLayerManager {
         { ...common, ...tileFilter, id: `${id}:outline`, type: 'line', paint: { 'line-color': color, 'line-width': 1 } },
       ]
     }
+    return this.pointSpecs(entry, { ...common, ...tileFilter })
+  }
+
+  /**
+   * Points: a disc sized and coloured by the catalog style, and its icon when
+   * the layer declares one. Icons never give way to collisions, so every
+   * point stays drawn and counted.
+   */
+  private pointSpecs(
+    entry: Active,
+    common: Omit<CircleLayerSpecification, 'id' | 'type' | 'paint' | 'layout'>,
+  ): LayerSpecification[] {
+    const id = sourceId(entry.layer)
+    const symbol = pointSymbol(entry.layer, entry.color)
+    const disc: LayerSpecification = {
+      ...common,
+      id: `${id}:points`,
+      type: 'circle',
+      paint: {
+        'circle-color': symbol.color,
+        'circle-opacity': 0.9,
+        'circle-radius': symbol.radius,
+        'circle-stroke-color': '#0f172a',
+        'circle-stroke-width': 1.5,
+      },
+    }
+    if (!symbol.icon) return [disc]
     return [
+      disc,
       {
         ...common,
-        ...tileFilter,
-        id: `${id}:points`,
-        type: 'circle',
-        paint: {
-          'circle-color': color,
-          'circle-radius': pointRadius(layer),
-          'circle-stroke-color': '#0f172a',
-          'circle-stroke-width': 1.5,
+        id: `${id}:icons`,
+        type: 'symbol',
+        layout: {
+          'icon-image': symbol.icon.image,
+          'icon-size': symbol.icon.size,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         },
+        paint: { 'icon-color': symbol.icon.color },
       },
     ]
   }
