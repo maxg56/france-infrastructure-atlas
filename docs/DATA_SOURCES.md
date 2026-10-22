@@ -189,6 +189,17 @@ thermique fossile.
 `statut_rte`, non importée). Le parc n'est publié par région que pour
 l'éolien et le solaire. Aucune série n'existe à l'échelle départementale.
 
+**Profondeur des séries.** Le nombre d'années n'est fixé ni par
+l'adaptateur (il importe toutes les années publiées, sans borne) ni par les
+seuils d'import (`MinCount` porte sur le nombre de valeurs, toutes années
+et filières confondues). Seule la production régionale documente son début
+(2008, soit 16 à 17 années selon le millésime) ; celui des autres tables
+n'est pas documenté. Ce sont des séries annuelles, donc courtes : le nombre
+réel d'années de chaque série, territoire et filière est mesuré à chaque
+calcul de l'analyse `previsions` (`points`, `premiere_annee`,
+`derniere_annee` dans `GET /api/v1/analytics/previsions`) et conditionne les
+modèles qu'elle compare.
+
 ## Grands sites industriels — Géorisques (ICPE)
 
 Dataset `georisques-icpe` — statut **approved**.

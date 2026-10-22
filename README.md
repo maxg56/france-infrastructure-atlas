@@ -72,6 +72,21 @@ curl http://localhost:8000/api/v1/analytics/comptages             # dernier rés
 `comptages` (nombre d'Infrastructures publiées par couche et par département)
 est l'analyse modèle : elle vérifie la chaîne complète.
 
+`previsions` estime la tendance des séries annuelles (production,
+consommation, parc installé), par territoire et par filière, et la prolonge
+de trois ans avec des intervalles de prédiction à 80 % et 95 %, tracés sous
+chaque série du dashboard. Cinq modèles simples (dernière valeur reconduite,
+droite, polynôme de degré 2, Holt, ARIMA(1,1,0)) sont comparés en
+walk-forward (prévision à un an, MAE, RMSE, MAPE) ; un modèle n'est retenu
+que s'il fait au moins 10 % mieux que la dernière valeur reconduite, sinon
+aucune prévision n'est affichée. Chaque prévision indique son modèle, ses
+métriques de backtest et son nombre d'années d'apprentissage. **Limites :**
+les séries annuelles sont courtes (16 à 17 années pour la production
+régionale, publiée depuis 2008), si bien que seuls des modèles simples ont
+un sens ; une projection prolonge le passé sans prévoir les ruptures, et
+seule l'erreur à un an est validée. Méthode et limites détaillées :
+`analytics/previsions/methode.ipynb`.
+
 ## Production
 
 `compose.yaml` décrit la pile de production (Coolify, Traefik, Authelia,

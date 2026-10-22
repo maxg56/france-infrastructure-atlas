@@ -28,6 +28,10 @@ vulnérabilité, aucune donnée non publique.
   table de résultats `analytics.analytics_<analyse>`. Chaque **exécution**
   (*run*) enregistre la version de la méthode, ses paramètres et les versions
   des Datasets lues ; seule la dernière est conservée et servie.
+- **Prévision** — projection d'une série annuelle par l'analyse `previsions`,
+  avec ses intervalles de prédiction. Un modèle qui ne fait pas nettement
+  mieux que la **baseline** (dernière valeur reconduite) en backtest
+  walk-forward ne produit pas de prévision.
 
 ## Décisions
 
