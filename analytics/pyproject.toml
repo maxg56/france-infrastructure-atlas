@@ -7,6 +7,7 @@ dependencies = [
     "pandas>=2.2",
     "psycopg[binary]>=3.2",
     "scikit-learn>=1.5",
+    "scipy>=1.14",
     "statsmodels>=0.14",
 ]
 
@@ -25,7 +26,7 @@ build-backend = "uv_build"
 
 # Un module par analyse, plus le socle commun, à la racine de analytics/.
 [tool.uv.build-backend]
-module-name = ["socle", "comptages", "previsions"]
+module-name = ["socle", "comptages", "previsions", "qualite_imports"]
 module-root = ""
 wheel-exclude = ["**/tests", "**/*.ipynb"]
 
