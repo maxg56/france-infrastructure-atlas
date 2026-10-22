@@ -76,6 +76,51 @@ une couche comme les autres pour le frontend et les routes de l'API.
   et territoires les plus typiques (`rank`), puis le calcul (version, date)
   et les Datasets lus (`run.dataVersions`), avec leur licence.
 
+### Rampes de couleur (#31)
+
+Une valeur numérique se lit par une **rampe continue** ; un écart à une
+référence (un résidu autour de 0) par une **rampe divergente**. Les deux
+sont déclarées dans le `style` de toute couche (d'analyse ou non) :
+
+```yaml
+  filters: [{ attribute: distance_gare_km, label: Gare la plus proche, kind: range, unit: km }]
+  style:
+    colorRamp:
+      attribute: distance_gare_km   # un filtre range de la couche
+      kind: continuous              # ou diverging
+      stops:                        # valeurs croissantes, couleurs #rrggbb
+        - { value: 0, color: "#ffffcc" }
+        - { value: 30, color: "#253494" }
+      noDataColor: "#94a3b8"        # facultatif (défaut) : objets sans valeur
+```
+
+```yaml
+    colorRamp:                      # #32 : résidus centrés sur 0
+      attribute: residu
+      kind: diverging
+      center: 0                     # un palier intérieur : valeurs des deux côtés
+      stops: [{ value: -2, color: "#2166ac" }, { value: 0, color: "#f7f7f7" }, { value: 2, color: "#b2182b" }]
+```
+
+- **Validation Go** (chargement du catalogue) : attribut déclaré comme
+  filtre `range` (les tuiles le portent alors en nombre), au moins deux
+  paliers de valeurs strictement croissantes, couleurs `#rrggbb`, pas de
+  `colorBy` ni de `groups` en même temps ; `center` interdit pour une rampe
+  continue, obligatoire pour une rampe divergente et égal à l'un de ses
+  paliers intérieurs.
+- **Carte** : expression MapLibre `interpolate linear` entre les paliers
+  (interpolation RVB), couleur des extrémités au-delà, `noDataColor` pour
+  une valeur absente ou non numérique ; la couleur d'une icône posée sur un
+  disque suit le palier le plus proche. L'infobulle calcule la même couleur
+  (`rampColor`, testée contre les valeurs attendues).
+- **Légende** : barre en dégradé, paliers placés selon leur valeur,
+  libellés avec l'unité du filtre (« ≤ 0 km », « ≥ 30 km », le centre d'une
+  rampe divergente marqué « neutre ») et la couleur « Sans valeur ».
+- **Image PNG** : la bande de légende liste les mêmes paliers et « Sans
+  valeur » (pastilles de couleur), dans l'image et ses métadonnées.
+- Les paliers sont des valeurs fixes du catalogue, pas des quantiles du
+  dernier calcul : la légende reste comparable d'un calcul à l'autre.
+
 ### Géométrie propre à l'analyse (#31)
 
 Quand les lignes ne sont pas des territoires (regroupements d'installations
@@ -155,12 +200,16 @@ attendus ; sinon l'API refuse de démarrer.
 ## Réutiliser le mécanisme
 
 - **Choroplèthe des communes (#31, accessibilité)** : `territory: commune`,
-  `renderMode: tiles` (≈ 35 000 contours) ; les colonnes numériques se
-  filtrent par `kind: range`. Une coloration continue (rampe) n'existe pas
-  encore : l'ajouter au `style` du catalogue (validation Go, expression
-  MapLibre, légende) est le complément attendu.
+  `renderMode: tiles` (≈ 35 000 contours), rampe continue sur le score,
+  `name` (« Saint-Malo (35) ») pour titrer la fiche, `limitations`
+  (« distances à vol d'oiseau… ») ; les colonnes numériques se filtrent par
+  `kind: range`. `minZoom: 8` : sur un banc de 35 000 communes, une tuile du
+  zoom 6 pèse près de 1 Mo (1,4 s), une tuile du zoom 8 65 Ko (0,12 s).
+- **Zones chaudes et froides (#31, Moran local)** : deux couches sur la même
+  analyse (`autocorrelation`), une par filière, colorées par `colorBy` sur la
+  colonne de zone (valeurs fixes, déclarées au catalogue).
 - **Résidus par département (#32)** : `territory: departement`, une colonne
-  de résidu ; même besoin d'une rampe divergente.
+  de résidu déclarée en filtre `range`, rampe divergente centrée sur 0.
 - **Regroupements de points (#31, DBSCAN)** : géométrie propre à
   l'analyse (section ci-dessus), points dimensionnés par leur puissance.
 

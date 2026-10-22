@@ -60,8 +60,10 @@ curl http://localhost:8000/api/v1/analytics/comptages             # dernier rés
   lues, nombre de lignes lues et produites). Un nouveau calcul remplace le
   précédent en une transaction.
 - **Droits :** le job se connecte avec le rôle `atlas_analytics`, qui ne lit
-  que les vues `published_*`, `communes` et `departements_superficies` (code,
-  nom, région et superficie, sans contour) et n'écrit que dans `analytics` ;
+  que les vues `published_*`, `communes`, `departements_superficies` (code,
+  nom, région et superficie, sans contour), `departements_voisins` (couples
+  de départements contigus) et `communes_accessibilite` (équipements de
+  transport les plus proches de chaque commune) et n'écrit que dans `analytics` ;
   son mot de passe est `ATLAS_ANALYTICS_PASSWORD` (voir `.env.example`), posé
   par l'API à son démarrage.
 - **Reproduire :** `run.dataVersions` donne la version publiée de chaque
@@ -98,6 +100,9 @@ Analyses disponibles :
 | `qualite_aberrations` | Valeurs aberrantes des attributs numériques (IQR, Isolation Forest en comparaison) | Page « Qualité des données » |
 | `qualite_completude` | Part des objets publiés qui renseignent chaque attribut, score de complétude par source | Page « Qualité des données » |
 | `typologie` | Groupe de chaque département selon son profil d'infrastructures (ACP, k-means, HDBSCAN en comparaison) | Couche « Typologie des départements » de la carte (filtre et fiche par groupe) |
+| `accessibilite` | Distance de chaque commune à la gare, à l'aéroport et au port publiés les plus proches (plus proches voisins PostGIS indexés), score de 0 à 100 | Couche « Accessibilité des communes » (choroplèthe, rampe continue) |
+| `regroupements` | Regroupements DBSCAN (rayon de 5 km) des installations éoliennes et solaires : centre, rayon, puissance | Couche « Regroupements éoliens et solaires » (points dimensionnés par la puissance) |
+| `autocorrelation` | Indice de Moran global et local (LISA) de la puissance éolienne et solaire par département, contiguïté reine, permutations à graine fixée | Couches « Zones chaudes et froides » de l'éolien et du solaire |
 
 Les trois analyses de qualité se lancent l'une après l'autre
 (`… run --rm analytics qualite_imports`, etc.) ; leurs méthodes et le choix
@@ -115,6 +120,21 @@ couvertures inégales ; départements seulement. Méthode et limites :
 `analytics/typologie/methode.ipynb`. Une analyse peut alimenter une couche de
 la carte : voir
 [`docs/adr/0003-couches-analytics.md`](docs/adr/0003-couches-analytics.md).
+
+L'analyse spatiale tire parti de PostGIS. `accessibilite` lit la vue
+`communes_accessibilite` : pour chaque commune, l'équipement publié le plus
+proche de son centre dans chaque couche, trouvé par un parcours d'index GiST
+dans l'ordre des distances (`<->` sur la géographie, un index partiel par
+couche), mesuré sur l'ellipsoïde ; environ 5 s pour 35 000 communes contre
+~7 min sans index (banc d'essai et plan dans le notebook). `regroupements`
+applique DBSCAN sur la distance du grand cercle en mètres ; `autocorrelation`
+lit le voisinage des départements dans la vue `departements_voisins` et
+calcule Moran et LISA avec numpy (testés contre les valeurs d'esda/PySAL).
+**Limites :** distances **à vol d'oiseau depuis le centre des communes, pas
+des temps de trajet** ; installations du registre placées au centre de leur
+commune (les regroupements sont des pôles de communes équipées) ; zones
+locales au seuil de 5 % sans correction des tests multiples. Méthodes :
+`analytics/{accessibilite,regroupements,autocorrelation}/methode.ipynb`.
 
 ## Production
 
@@ -142,6 +162,7 @@ sans cas particulier. Le style d'une Couche (`style`) accepte :
 |-----|---------|
 | `sizeBy` | Taille des symboles ponctuels : `{ attribute, max }` sur un attribut numérique (surface proportionnelle à la valeur ; sert aussi au rang de la fiche et à la somme du dashboard), ou `{ attribute, sizes: [{ value, scale }] }` sur un filtre énuméré (part de la taille par défaut, dans ]0, 1] ; les autres valeurs gardent la taille par défaut) |
 | `colorBy` | Couleur par valeur d'un filtre énuméré (`colors: [{ value, color }]`) ; les autres valeurs gardent la couleur de la Famille |
+| `colorRamp` | Couleur continue selon un filtre `range` (exclut `colorBy`) : `{ attribute, kind, stops: [{ value, color }], noDataColor }`, paliers croissants interpolés ; `kind: continuous`, ou `kind: diverging` avec un `center` neutre pris parmi les paliers intérieurs (résidus autour de 0) ; légende en dégradé et paliers dans l'image PNG |
 | `icon` | Icône des points (couches ponctuelles seulement), dessinée dans une pastille à la couleur du point ; sans icône, le point reste un disque |
 | `iconBy` | Icône par valeur d'un filtre énuméré (`icons: [{ value, icon }]`, avec `icon`) ; les autres valeurs gardent `icon` |
 
@@ -159,8 +180,10 @@ ont été dessinés pour l'atlas (CC0 1.0) : voir
 
 Une couche qui déclare `analytics` montre le dernier calcul d'une analyse du
 module `analytics/` : une ligne par territoire, dessinée avec son contour
-(`territory` : `region`, `departement` ou `commune`), ses colonnes servant
-d'attributs (filtres, fiche). Pour une typologie, `groups` désigne les
+(`territory` : `region`, `departement` ou `commune`), ou avec sa propre
+géométrie (`geometry`, `key` et `name` : colonne géométrique en EPSG:4326
+indexée, identifiant et nom), ses colonnes servant d'attributs (filtres,
+fiche) ; `limitations` s'affiche avec la fiche. Pour une typologie, `groups` désigne les
 colonnes du groupe ; le filtre de groupe et les couleurs (`colors`, dans
 l'ordre des groupes) suivent le calcul. Ces couches citent les Datasets lus
 (`datasets`), n'ont pas d'export de fichier et l'API vérifie au démarrage que

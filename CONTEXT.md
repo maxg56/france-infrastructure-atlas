@@ -34,8 +34,18 @@ vulnérabilité, aucune donnée non publique.
   walk-forward ne produit pas de prévision.
 - **Couche d'analyse** — Couche du catalogue qui montre le dernier calcul
   d'une Analyse plutôt que des Infrastructures : un Territoire par ligne,
-  dessiné avec son contour (famille « Analyses territoriales »). Elle cite les
+  dessiné avec son contour, ou un objet de l'analyse avec sa propre
+  géométrie (famille « Analyses territoriales »). Elle cite les
   Datasets lus mais n'a ni licence propre ni export de fichier (ADR 0003).
+- **Accessibilité** — distance à vol d'oiseau du centre d'une commune à la
+  gare de voyageurs, à l'aéroport et au port de commerce publiés les plus
+  proches, résumée en un score de 0 à 100 ; pas un temps de trajet.
+- **Regroupement** — ensemble d'au moins trois installations éoliennes ou
+  solaires proches de proche en proche (DBSCAN, 5 km), résumé par son centre,
+  son rayon et sa puissance : un pôle de parcs, pas un parc.
+- **Zone chaude / froide** — département dont la puissance installée
+  (éolienne ou solaire) et celle de ses voisins sont toutes deux fortes
+  (chaude) ou faibles (froide), significativement (indice local de Moran).
 - **Typologie** — Analyse qui range les départements en groupes de profils
   d'infrastructures voisins ; chaque groupe a un libellé, une description et
   ses départements les plus typiques.
