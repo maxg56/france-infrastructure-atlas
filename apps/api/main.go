@@ -55,6 +55,10 @@ func run() error {
 	if err := migrateWithRetry(ctx, pool); err != nil {
 		return err
 	}
+	// The analytics module logs in with this password (empty: login disabled).
+	if err := database.SetAnalyticsPassword(ctx, pool, os.Getenv("ATLAS_ANALYTICS_PASSWORD")); err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              addr,

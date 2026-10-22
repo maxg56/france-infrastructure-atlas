@@ -4,6 +4,8 @@ package testkit
 
 import (
 	"context"
+	"net"
+	"net/url"
 	"testing"
 	"time"
 
@@ -66,4 +68,26 @@ func (p *PostGIS) Stop(t testing.TB) {
 	if err := p.container.Stop(context.Background(), &timeout); err != nil {
 		t.Fatalf("stop postgis: %v", err)
 	}
+}
+
+// URL returns a connection URL to the database for another role.
+func (p *PostGIS) URL(t testing.TB, user, password string) string {
+	t.Helper()
+	ctx := context.Background()
+	host, err := p.container.Host(ctx)
+	if err != nil {
+		t.Fatalf("postgis host: %v", err)
+	}
+	port, err := p.container.MappedPort(ctx, "5432/tcp")
+	if err != nil {
+		t.Fatalf("postgis port: %v", err)
+	}
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(user, password),
+		Host:     net.JoinHostPort(host, port.Port()),
+		Path:     "atlas",
+		RawQuery: "sslmode=disable",
+	}
+	return u.String()
 }
