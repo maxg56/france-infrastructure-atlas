@@ -208,8 +208,11 @@ attendus ; sinon l'API refuse de démarrer.
 - **Zones chaudes et froides (#31, Moran local)** : deux couches sur la même
   analyse (`autocorrelation`), une par filière, colorées par `colorBy` sur la
   colonne de zone (valeurs fixes, déclarées au catalogue).
-- **Résidus par département (#32)** : `territory: departement`, une colonne
-  de résidu déclarée en filtre `range`, rampe divergente centrée sur 0.
+- **Résidus par département (#32)** : couche `regression-residus`,
+  `territory: departement`, résidu studentisé déclaré en filtre `range` et
+  coloré par une rampe divergente centrée sur 0 (paliers fixes à ±1 et ±2),
+  filtre `boolean` sur les départements influents, `limitations` pour
+  rappeler qu'il s'agit d'une association et non d'une causalité.
 - **Regroupements de points (#31, DBSCAN)** : géométrie propre à
   l'analyse (section ci-dessus), points dimensionnés par leur puissance.
 

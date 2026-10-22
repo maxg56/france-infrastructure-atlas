@@ -546,6 +546,47 @@ layers:
       - { attribute: solaire_moran_p, label: Pseudo p-valeur globale, kind: number }
       - { attribute: voisins, label: Départements voisins, kind: number }
 
+  - id: regression-residus
+    family: analyses
+    label: Résidus de la régression
+    geometryType: polygon
+    renderMode: tiles
+    minZoom: 3
+    # Écart de chaque département à la capacité renouvelable qu'attend une
+    # régression sur sa superficie, sa densité de population et sa densité
+    # industrielle : une association, pas une explication causale.
+    analytics:
+      analysis: regression
+      territory: departement
+    datasets:
+      - odre-registre-production
+      - wikidata-centrales
+      - georisques-icpe
+      - insee-populations-legales
+    exportAllowed: false
+    attribution: >-
+      Résidus : analyse de l'atlas d'après © ODRE, © Ministère de la Transition écologique
+      et © INSEE (Licence Ouverte), Wikidata (CC0)
+    filters:
+      - { attribute: residu_studentise, label: Résidu studentisé, kind: range }
+      - { attribute: influent, label: Département influent, kind: boolean }
+    attributes:
+      - { attribute: capacite_mw, label: Capacité renouvelable installée, kind: number, unit: MW }
+      - { attribute: capacite_predite_mw, label: Capacité attendue par le modèle, kind: number, unit: MW }
+      - { attribute: residu, label: "Résidu (échelle log(1 + MW))", kind: number }
+      - { attribute: residu_studentise, label: Résidu studentisé, kind: number }
+      - { attribute: installations, label: Installations renouvelables (≥ 1 MW), kind: number }
+      - { attribute: installations_sans_puissance, label: Dont sans puissance publiée, kind: number }
+      - { attribute: population, label: Population municipale, kind: number, unit: habitants }
+      - { attribute: annee_population, label: Millésime de la population }
+      - { attribute: densite_population, label: Densité de population, kind: number, unit: hab./km² }
+      - { attribute: industrie_densite, label: Grands sites industriels, kind: number, unit: pour 1 000 km² }
+      - { attribute: superficie_km2, label: Superficie, kind: number, unit: km² }
+      - { attribute: distance_cook, label: Distance de Cook, kind: number }
+      - { attribute: influent, label: Département influent }
+      - { attribute: r2_ajuste, label: R² ajusté du modèle, kind: number }
+      - { attribute: r2_validation, label: R² en validation croisée, kind: number }
+
 # Séries statistiques du dashboard : valeurs annuelles publiées par une source,
 # par région ou pour la France entière. Une valeur absente n'est jamais
 # remplacée, et des valeurs régionales ne sont jamais additionnées en série
