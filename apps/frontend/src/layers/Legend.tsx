@@ -1,6 +1,11 @@
 import type { Catalog, Layer } from '../api/types'
+import { SymbolSwatch } from '../map/SymbolSwatch'
+import { colorOfFamily, layerSwatch, type Swatch, valueSwatches } from '../map/symbol'
 
-/** Lists only the active layers, with their family colour or their colour by value. */
+/**
+ * Lists only the active layers, with their family colour or their colour by
+ * value, and the icon of their points.
+ */
 export function Legend({ catalog, active }: { catalog: Catalog; active: ReadonlySet<string> }) {
   const layers = catalog.layers.filter((l) => active.has(l.id))
   return (
@@ -10,37 +15,40 @@ export function Legend({ catalog, active }: { catalog: Catalog; active: Readonly
         <p className="text-xs text-slate-500">Aucune couche active.</p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm text-slate-300">
-          {layers.map((layer) => (
-            <li key={layer.id}>
-              <span className="flex items-center gap-2">
-                <Swatch layer={layer} color={catalog.families.find((f) => f.id === layer.family)?.color} />
-                {layer.label}
-              </span>
-              <ValueColors layer={layer} />
-            </li>
-          ))}
+          {layers.map((layer) => {
+            const color = colorOfFamily(catalog.families, layer)
+            return (
+              <li key={layer.id}>
+                <span className="flex items-center gap-2">
+                  <LegendSymbol layer={layer} swatch={layerSwatch(layer, color)} />
+                  {layer.label}
+                </span>
+                <Values layer={layer} color={color} />
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
   )
 }
 
-function Swatch({ layer, color }: { layer: Layer; color: string | undefined }) {
+function LegendSymbol({ layer, swatch }: { layer: Layer; swatch: Swatch }) {
+  if (layer.geometryType === 'point') return <SymbolSwatch swatch={swatch} />
   const shape = layer.geometryType === 'line' ? 'h-1 w-4 rounded' : 'size-3 rounded-full'
-  return <span aria-hidden className={`inline-block shrink-0 border border-slate-900 ${shape}`} style={{ backgroundColor: color }} />
+  return <span aria-hidden className={`inline-block shrink-0 border border-slate-900 ${shape}`} style={{ backgroundColor: swatch.color }} />
 }
 
-/** The colour of each value when the layer is coloured by an attribute. */
-function ValueColors({ layer }: { layer: Layer }) {
-  const colorBy = layer.style?.colorBy
-  if (!colorBy) return null
-  const labels = layer.filters.find((f) => f.attribute === colorBy.attribute)?.values ?? []
+/** The symbol of each value when the layer is coloured or iconified by an attribute. */
+function Values({ layer, color }: { layer: Layer; color: string }) {
+  const values = valueSwatches(layer, color)
+  if (values.length === 0) return null
   return (
-    <ul aria-label={`Couleurs de ${layer.label}`} className="mt-1 flex flex-col gap-0.5 pl-6 text-xs text-slate-400">
-      {colorBy.colors.map((c) => (
-        <li key={c.value} className="flex items-center gap-2">
-          <Swatch layer={layer} color={c.color} />
-          {labels.find((v) => v.value === c.value)?.label ?? c.value}
+    <ul aria-label={`Symboles de ${layer.label}`} className="mt-1 flex flex-col gap-0.5 pl-6 text-xs text-slate-400">
+      {values.map((v) => (
+        <li key={v.value} className="flex items-center gap-2">
+          <LegendSymbol layer={layer} swatch={v} />
+          {v.label}
         </li>
       ))}
     </ul>

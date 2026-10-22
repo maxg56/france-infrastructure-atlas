@@ -14,6 +14,7 @@ import { basemapStyle } from './basemaps'
 import { categoryLabel } from '../details/labels'
 import type { LayerStatus } from '../layers/status'
 import { FeatureLayerManager, type LayerEvents, type LayerRequest } from './featureLayers'
+import { colorOfFamily, featureSwatch } from './symbol'
 import { Tooltip } from './Tooltip'
 
 declare global {
@@ -274,6 +275,7 @@ export function AtlasMap({
           y={hover.y}
           title={String(hover.properties.name ?? '')}
           subtitle={categoryLabel(catalog, hover.layer, hover.properties.subcategory)}
+          swatch={featureSwatch(hover.layer, colorOfFamily(catalog.families, hover.layer), hover.properties)}
         />
       )}
     </section>

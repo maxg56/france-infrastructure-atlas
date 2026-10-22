@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import type { ImageCaption } from './mapImage'
+import { ICON_GRID, ICON_GRID_SHARE, ICONS } from '../map/icons/drawings'
+import { type ImageCaption, legendText } from './mapImage'
 import { withPngText } from './png'
 
 /** Attributions of the basemap sources, as plain text. */
@@ -56,6 +57,16 @@ export async function captureMap(map: MapLibreMap, caption: ImageCaption): Promi
       ctx.beginPath()
       ctx.arc(x + 6 * ratio, y, 6 * ratio, 0, 2 * Math.PI)
       ctx.fill()
+      if (entry.icon) {
+        // The icon on the dot, as on the map.
+        const side = 12 * ratio * ICON_GRID_SHARE
+        ctx.save()
+        ctx.translate(x + 6 * ratio - side / 2, y - side / 2)
+        ctx.scale(side / ICON_GRID, side / ICON_GRID)
+        ctx.fillStyle = entry.icon.color
+        ctx.fill(new Path2D(ICONS[entry.icon.name].path))
+        ctx.restore()
+      }
     }
     ctx.fillStyle = '#e2e8f0'
     ctx.fillText(entry.label, x + 24 * ratio, y)
@@ -74,7 +85,7 @@ export async function captureMap(map: MapLibreMap, caption: ImageCaption): Promi
   )
   const png = withPngText(new Uint8Array(await blob.arrayBuffer()), {
     Title: 'France Infrastructure Atlas',
-    Description: `Légende : ${caption.legend.map((e) => e.label).join(' ; ') || 'aucune couche active'}`,
+    Description: `Légende : ${caption.legend.map(legendText).join(' ; ') || 'aucune couche active'}`,
     Copyright: caption.attributions.join(' ; '),
   })
   return new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })

@@ -59,7 +59,7 @@ test('zooming in loads vector tiles and draws the lines, coloured by electrifica
     .toBeGreaterThan(0)
   await expect(railItem(page)).not.toContainText('Zoomez')
 
-  const colours = page.getByRole('list', { name: 'Couleurs de Lignes ferroviaires' }).getByRole('listitem')
+  const colours = page.getByRole('list', { name: 'Symboles de Lignes ferroviaires' }).getByRole('listitem')
   await expect(colours).toHaveText(['25 kV alternatif', '1,5 kV continu', 'Non électrifiée'])
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, Layer } from '../api/types'
-import { imageCaption } from './mapImage'
+import { imageCaption, legendText } from './mapImage'
 
 const base = { geometryType: 'point', renderMode: 'features', minZoom: 0, maxZoom: 24, exportAllowed: true, filters: [] } satisfies Partial<Layer>
 
@@ -50,5 +50,18 @@ describe('map image caption', () => {
     expect(imageCaption(catalog, [], undefined)).toEqual({ legend: [], attributions: [] })
     // The basemap is always credited.
     expect(imageCaption(catalog, [], '© IGN').attributions).toEqual(['Fond de carte : © IGN'])
+  })
+
+  it('names the icons of point layers and of their values', () => {
+    const iconic: Layer = {
+      ...plants,
+      filters: [{ attribute: 'subcategory', label: 'Filière', kind: 'enum', values: [{ value: 'nucleaire', label: 'Nucléaire' }] }],
+      style: { icon: 'centrale', iconBy: { attribute: 'subcategory', icons: [{ value: 'nucleaire', icon: 'nucleaire' }] } },
+    }
+    const { legend } = imageCaption({ ...catalog, layers: [iconic] }, [iconic], undefined)
+    expect(legend.map((e) => [legendText(e), e.icon?.name, e.indent])).toEqual([
+      ['Centrales (icône centrale électrique)', 'centrale', false],
+      ['Nucléaire (icône nucléaire)', 'nucleaire', true],
+    ])
   })
 })

@@ -13,7 +13,8 @@
    },
    "properties": {
     "name": "Lyon Part-Dieu",
-    "dataset": "sncf-gares"
+    "dataset": "sncf-gares",
+    "subcategory": "gare-nationale"
    }
   }
  ]

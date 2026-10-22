@@ -55,6 +55,20 @@
     "sizeBy": {
      "attribute": "puissance_mw",
      "max": 1500
+    },
+    "icon": "centrale",
+    "iconBy": {
+     "attribute": "subcategory",
+     "icons": [
+      {
+       "value": "nucleaire",
+       "icon": "nucleaire"
+      },
+      {
+       "value": "hydraulique",
+       "icon": "hydraulique"
+      }
+     ]
     }
    },
    "attributes": [
@@ -88,7 +102,47 @@
     "sncf-gares"
    ],
    "exportAllowed": true,
-   "filters": []
+   "filters": [
+    {
+     "attribute": "subcategory",
+     "label": "Catégorie",
+     "kind": "enum",
+     "values": [
+      {
+       "value": "gare-nationale",
+       "label": "Nationale (A)"
+      },
+      {
+       "value": "gare-regionale",
+       "label": "Régionale (B)"
+      },
+      {
+       "value": "gare-locale",
+       "label": "Locale (C)"
+      }
+     ]
+    }
+   ],
+   "style": {
+    "icon": "gare",
+    "sizeBy": {
+     "attribute": "subcategory",
+     "sizes": [
+      {
+       "value": "gare-nationale",
+       "scale": 1
+      },
+      {
+       "value": "gare-regionale",
+       "scale": 0.75
+      },
+      {
+       "value": "gare-locale",
+       "scale": 0.55
+      }
+     ]
+    }
+   }
   }
  ]
 }

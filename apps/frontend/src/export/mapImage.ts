@@ -1,8 +1,12 @@
 import type { Catalog, Layer } from '../api/types'
+import { ICONS, type IconName } from '../map/icons/drawings'
+import { colorOfFamily, layerSwatch, type Swatch, valueSwatches } from '../map/symbol'
 
 export interface LegendEntry {
   label: string
   color: string
+  /** Drawn on the dot, in its colour. */
+  icon?: { name: IconName; color: string }
   /** Drawn as a line (else a dot). */
   line: boolean
   /** A value of the layer above. */
@@ -22,15 +26,23 @@ export function imageCaption(catalog: Catalog, active: readonly Layer[], basemap
   const legend: LegendEntry[] = []
   for (const layer of layers) {
     const line = layer.geometryType === 'line'
-    const color = catalog.families.find((f) => f.id === layer.family)?.color ?? '#94a3b8'
-    legend.push({ label: layer.label, color, line, indent: false })
-    const colorBy = layer.style?.colorBy
-    const values = layer.filters.find((f) => f.attribute === colorBy?.attribute)?.values ?? []
-    for (const c of colorBy?.colors ?? []) {
-      legend.push({ label: values.find((v) => v.value === c.value)?.label ?? c.value, color: c.color, line, indent: true })
-    }
+    const entry = (label: string, swatch: Swatch, indent: boolean): LegendEntry => ({
+      label,
+      color: swatch.color,
+      ...(swatch.icon ? { icon: { name: swatch.icon, color: swatch.iconColor } } : {}),
+      line,
+      indent,
+    })
+    const color = colorOfFamily(catalog.families, layer)
+    legend.push(entry(layer.label, layerSwatch(layer, color), false))
+    for (const v of valueSwatches(layer, color)) legend.push(entry(v.label, v, true))
   }
   const attributions = [...new Set(layers.map((l) => l.attribution).filter((a): a is string => Boolean(a)))]
   if (basemapAttribution) attributions.push(`Fond de carte : ${basemapAttribution}`)
   return { legend, attributions }
+}
+
+/** A legend entry as text (the image's metadata), its icon named. */
+export function legendText(entry: LegendEntry): string {
+  return entry.icon ? `${entry.label} (icône ${ICONS[entry.icon.name].label.toLowerCase()})` : entry.label
 }
