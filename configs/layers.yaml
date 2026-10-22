@@ -550,6 +550,8 @@ layers:
 # par région ou pour la France entière. Une valeur absente n'est jamais
 # remplacée, et des valeurs régionales ne sont jamais additionnées en série
 # nationale. Les clés de `breakdown` sont celles émises par l'adaptateur.
+# Une série publiée par département (population) n'est pas montrée par le
+# dashboard : elle sert aux analyses (vue published_series_points).
 series:
   - id: production-electrique
     family: production
@@ -593,3 +595,11 @@ series:
     breakdown:
       - { key: eolien, label: Éolien }
       - { key: solaire, label: Solaire }
+  - id: population
+    family: analyses
+    label: Population municipale
+    unit: habitants
+    datasets: [insee-populations-legales]
+    limitations: >-
+      Population légale municipale au 1er janvier du millésime (recensement INSEE),
+      par département métropolitain ; un seul millésime publié à la fois.

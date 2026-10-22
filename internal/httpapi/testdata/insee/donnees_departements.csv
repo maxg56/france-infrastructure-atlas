@@ -1,0 +1,15 @@
+CODREG;REG;CODDEP;DEP;NBARR;NBCAN;NBCOM;PMUN;PTOT
+84;Auvergne-Rhône-Alpes;01;Ain;4;23;392;657856;673934
+84;Auvergne-Rhône-Alpes;07;Ardèche;3;17;335;328278;337860
+93;Provence-Alpes-Côte d'Azur;13;Bouches-du-Rhône;4;29;119;2043110;2068946
+94;Corse;2A;Corse-du-Sud;2;11;124;160814;163453
+94;Corse;2B;Haute-Corse;3;15;236;182887;186103
+53;Bretagne;35;Ille-et-Vilaine;4;27;333;1094340;1119838
+44;Grand Est;57;Moselle;5;27;725;1047027;1069046
+32;Hauts-de-France;59;Nord;6;41;648;2608346;2649426
+84;Auvergne-Rhône-Alpes;69;Rhône;2;13;208;1883437;1907548
+11;Île-de-France;75;Paris;1;17;1;2133111;2149765
+01;Guadeloupe;971;Guadeloupe;2;21;32;383559;390136
+02;Martinique;972;Martinique;4;-;34;360749;367086
+04;La Réunion;974;La Réunion;4;25;24;871157;881289
+06;Mayotte;976;Mayotte;1;13;17;256518;256784

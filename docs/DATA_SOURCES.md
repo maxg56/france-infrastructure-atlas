@@ -14,7 +14,7 @@ adaptateur ; le pipeline refuse de publier tout autre statut.
 | Millésime     | 2026, contours simplifiés à 100 m |
 | Contenu       | Régions, départements, communes et arrondissements municipaux (Paris, Lyon, Marseille), avec contours |
 | Périmètre     | 13 régions métropolitaines, 96 départements, ~35 000 communes ; outre-mer exclu (MVP) |
-| Usage         | Rattachement des Infrastructures (jointure spatiale, ou commune pour les sources localisées à la commune), filtres territoriaux, recherche de lieux, emprise des territoires, contours et superficies des couches d'analyse (typologie des départements) |
+| Usage         | Rattachement des Infrastructures (jointure spatiale, ou commune pour les sources localisées à la commune), filtres territoriaux, recherche de lieux, emprise des territoires, contours et superficies des couches d'analyse (typologie des départements, résidus de la régression) |
 | Chargement    | `worker territoires` |
 
 Le centre d'une commune est son centroïde, ou un point de sa surface si le
@@ -199,6 +199,60 @@ réel d'années de chaque série, territoire et filière est mesuré à chaque
 calcul de l'analyse `previsions` (`points`, `premiere_annee`,
 `derniere_annee` dans `GET /api/v1/analytics/previsions`) et conditionne les
 modèles qu'elle compare.
+
+## Populations légales — INSEE
+
+Dataset `insee-populations-legales` — statut **approved**.
+
+| Critère       | Évaluation |
+|---------------|------------|
+| Organisme     | INSEE (recensement de la population) |
+| Licence       | Licence Ouverte v2.0 (Etalab) — réutilisation libre avec mention de la source |
+| URL           | <https://www.insee.fr/fr/statistiques/7739582> (populations légales 2021, en vigueur au 1ᵉʳ janvier 2024) ; archive `ensemble.zip` |
+| Format        | Archive de fichiers CSV (séparateur `;`, une ligne d'en-tête), un par niveau territorial ; l'adaptateur lit `donnees_departements.csv` : `CODREG;REG;CODDEP;DEP;NBARR;NBCAN;NBCOM;PMUN;PTOT` |
+| Fréquence     | Annuelle (fin décembre) ; vérifiée mensuellement |
+| Couverture    | 96 départements métropolitains (Corse comprise) ; outre-mer ignoré |
+| Données       | Statistique agrégée, sans géométrie |
+| Import        | `worker import insee-populations-legales` |
+
+**Valeur importée.** La **population municipale** (`PMUN`) : la population
+statistique de référence, sans les doubles comptes de la population totale
+(`PTOT`, qui ajoute les personnes comptées à part : étudiants, internats,
+casernes…). Chaque département donne une valeur de la série `population`
+(`published_series_points` : `territory` = code du département, `period` =
+millésime, `key` vide), versionnée et publiée comme les autres séries. Une
+ligne de l'outre-mer est comptée *ignorée* ; une population illisible aussi
+(et la vérification du volume refuse un fichier tronqué : au moins 90
+départements, et pas plus de 50 % de perte par rapport à la version publiée).
+
+**Pourquoi une série et pas un attribut des territoires ?** La population est
+une statistique datée et sous licence, publiée par une source : elle passe par
+le pipeline d'import (licence, versions, ImportJob, règle de publication) au
+même titre que les séries électriques, plutôt que d'être chargée avec les
+contours IGN, qui ne sont pas versionnés. La vue `published_series_points`
+étant déjà ouverte au module `analytics`, aucun droit nouveau n'est
+nécessaire. Seul le niveau départemental est importé : c'est celui des
+analyses (régression de la capacité installée, #32) ; les ~35 000 communes
+pourront être ajoutées (même fichier, `donnees_communes.csv`) quand une
+analyse en aura besoin.
+
+**Millésime.** L'adaptateur importe un millésime fixé dans le code
+(`insee.Vintage`, `insee.FileURL`) : l'URL de l'archive change à chaque
+publication, et un changement de millésime est une décision (il change les
+densités de toutes les analyses). Un seul millésime est publié à la fois
+(chaque import remplace la version précédente). La série n'est pas montrée
+par le dashboard, qui ne présente que des séries régionales et nationales.
+
+**Limites connues.**
+- Le millésime a deux ans de décalage avec sa publication et trois avec son
+  entrée en vigueur (le recensement est réalisé par roulement sur cinq ans).
+- **Import réel non vérifié** : l'adaptateur suit le format documenté par
+  l'INSEE et il est testé sur une archive locale reproduisant ce format, mais
+  le téléchargement depuis insee.fr n'a pas pu être exécuté depuis
+  l'environnement de développement (proxy). Au premier import réel, vérifier
+  l'URL de l'archive et l'en-tête du fichier : un en-tête différent fait
+  échouer l'import (message « fichier source illisible ou incomplet ») sans
+  toucher à la version publiée.
 
 ## Grands sites industriels — Géorisques (ICPE)
 

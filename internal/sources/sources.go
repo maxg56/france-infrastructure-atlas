@@ -9,6 +9,7 @@ import (
 
 	"github.com/maxg56/france-infrastructure-atlas/internal/ingestion"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/georisques"
+	"github.com/maxg56/france-infrastructure-atlas/internal/sources/insee"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/odre"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/ourairports"
 	"github.com/maxg56/france-infrastructure-atlas/internal/sources/rrn"
@@ -49,6 +50,8 @@ var registry = sync.OnceValue(func() []ingestion.Scheduled {
 		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.NationalConsumption), Every: month, Options: []ingestion.Option{ingestion.MinCount(15)}},
 		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.NationalCapacity), Every: month, Options: []ingestion.Option{ingestion.MinCount(50)}},
 		{Adapter: odre.NewSeriesAdapter(odre.PortalURL, odre.RegionalCapacity), Every: month, Options: []ingestion.Option{ingestion.MinCount(300)}},
+		// Yearly population reference (96 metropolitan départements).
+		{Adapter: insee.NewAdapter(insee.FileURL, insee.Vintage), Every: month, Options: []ingestion.Option{ingestion.MinCount(90)}},
 	}
 })
 
