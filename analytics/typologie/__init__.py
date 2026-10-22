@@ -76,6 +76,9 @@ PARAMETRES = {
     "hdbscan_taille_min": 5,
     # Écart au centre national (en écarts-types) qui caractérise un groupe.
     "seuil_profil": 0.5,
+    # Poids des présences (port, aéroport) dans les distances, après
+    # standardisation : voir ``ponderer``.
+    "poids_presences": 0.5,
 }
 
 
@@ -173,6 +176,24 @@ def transformer(brutes: pd.DataFrame) -> pd.DataFrame:
         )
     standard = StandardScaler().fit_transform(completes)
     return pd.DataFrame(standard, index=completes.index, columns=completes.columns)
+
+
+def ponderer(standard: pd.DataFrame, poids_presences: float) -> pd.DataFrame:
+    """Les variables standardisées, présences pondérées, pour les distances.
+
+    Une présence ne vaut qu'un bit d'information, mais standardisée elle ne
+    prend que deux valeurs éloignées (jusqu'à +1,8 pour un port présent dans
+    un quart des départements) : à poids égal, le k-means scinde chaque profil
+    selon la présence d'un port ou d'un aéroport plutôt que selon les
+    densités. Un poids inférieur à 1 réduit cet effet sans ignorer les
+    présences. L'ACP, le k-means, HDBSCAN, la silhouette et le rang typique
+    utilisent ces valeurs ; les profils et les descriptions des groupes,
+    les écarts standardisés non pondérés, plus lisibles.
+    """
+    presences = [c for c in standard if VARIABLES[c].presence]
+    pondere = standard.copy()
+    pondere[presences] *= poids_presences
+    return pondere
 
 
 @dataclass(frozen=True)
@@ -317,14 +338,16 @@ def typologie(
     n_init: int,
     hdbscan_taille_min: int,
     seuil_profil: float,
+    poids_presences: float,
 ) -> pd.DataFrame:
     """Groupe, description et position de chaque département (une ligne par département)."""
     brutes = variables(donnees)
     standard = transformer(brutes)
-    composantes = acp(standard).coordonnees
-    essais = choisir_k(standard, k_min, k_max, graine, n_init)
+    espace = ponderer(standard, poids_presences)
+    composantes = acp(espace).coordonnees
+    essais = choisir_k(espace, k_min, k_max, graine, n_init)
     k = int(essais.loc[essais["silhouette"].idxmax(), "k"])
-    etiquettes = pd.Series(kmeans(standard, k, graine, n_init), index=standard.index)
+    etiquettes = pd.Series(kmeans(espace, k, graine, n_init), index=espace.index)
 
     # Numérotation stable : groupes par effectif décroissant, puis par
     # position sur la première composante.
@@ -343,18 +366,18 @@ def typologie(
     numeros = {e: str(i + 1) for i, e in enumerate(ordre.index)}
     groupes = etiquettes.map(numeros)
 
-    centres = standard.groupby(groupes).mean()
-    distances = np.linalg.norm(standard.to_numpy() - centres.loc[groupes].to_numpy(), axis=1)
-    rangs = pd.Series(distances, index=standard.index).groupby(groupes).rank(method="first")
+    centres = espace.groupby(groupes).mean()
+    distances = np.linalg.norm(espace.to_numpy() - centres.loc[groupes].to_numpy(), axis=1)
+    rangs = pd.Series(distances, index=espace.index).groupby(groupes).rank(method="first")
 
-    noms = nommer(centres, seuil_profil).loc[groupes]
+    noms = nommer(standard.groupby(groupes).mean(), seuil_profil).loc[groupes]
     resultat = brutes.copy()
     resultat["groupe"] = groupes
     resultat["groupe_libelle"] = noms["groupe_libelle"].to_numpy()
     resultat["groupe_description"] = noms["groupe_description"].to_numpy()
     resultat["rang_typique"] = rangs.astype(int)
-    resultat["silhouette"] = silhouette_samples(standard, groupes)
-    resultat["groupe_hdbscan"] = hdbscan(standard, hdbscan_taille_min)
+    resultat["silhouette"] = silhouette_samples(espace, groupes)
+    resultat["groupe_hdbscan"] = hdbscan(espace, hdbscan_taille_min)
     resultat["composante_1"] = composantes["composante_1"]
     resultat["composante_2"] = composantes["composante_2"]
     resultat["superficie_km2"] = donnees.set_index("departement")["superficie_km2"]

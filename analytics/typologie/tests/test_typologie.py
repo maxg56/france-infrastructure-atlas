@@ -39,6 +39,12 @@ def calculer(donnees: pd.DataFrame) -> pd.DataFrame:
     return typologie.typologie(donnees, **typologie.PARAMETRES)
 
 
+def espace(donnees: pd.DataFrame) -> pd.DataFrame:
+    """Les variables où se mesurent les distances, comme dans ``typologie``."""
+    standard = typologie.transformer(typologie.variables(donnees))
+    return typologie.ponderer(standard, typologie.PARAMETRES["poids_presences"])
+
+
 def test_retrouve_les_profils_du_jeu_et_les_nomme():
     donnees, verite = jeu()
     resultat = calculer(donnees).set_index("departement")
@@ -72,17 +78,15 @@ def test_le_resultat_est_reproductible():
 
 def test_le_decoupage_est_stable_d_une_graine_a_l_autre():
     donnees, _ = jeu()
-    standard = typologie.transformer(typologie.variables(donnees))
     p = typologie.PARAMETRES
-    rand = typologie.stabilite(standard, 3, p["graine"], n_init=p["n_init"], graines=10)
+    rand = typologie.stabilite(espace(donnees), 3, p["graine"], n_init=p["n_init"], graines=10)
     assert len(rand) == 10
     assert rand.min() == 1
 
 
 def test_la_silhouette_choisit_le_nombre_de_groupes_et_le_coude_est_mesure():
     donnees, _ = jeu()
-    standard = typologie.transformer(typologie.variables(donnees))
-    essais = typologie.choisir_k(standard, 3, 8, graine=0, n_init=10)
+    essais = typologie.choisir_k(espace(donnees), 3, 8, graine=0, n_init=10)
     assert essais["k"].tolist() == [3, 4, 5, 6, 7, 8]
     assert essais.loc[essais["silhouette"].idxmax(), "k"] == 3
     # L'inertie décroît avec k : le coude se lit sur cette courbe.
@@ -92,10 +96,10 @@ def test_la_silhouette_choisit_le_nombre_de_groupes_et_le_coude_est_mesure():
 def test_le_departement_le_plus_typique_est_le_plus_proche_du_centre():
     donnees, _ = jeu()
     resultat = calculer(donnees).set_index("departement")
-    standard = typologie.transformer(typologie.variables(donnees))
+    distances_de = espace(donnees)
     for _, membres in resultat.groupby("groupe"):
         assert sorted(membres["rang_typique"]) == list(range(1, len(membres) + 1))
-        points = standard.loc[membres.index]
+        points = distances_de.loc[membres.index]
         distances = np.linalg.norm(points - points.mean(), axis=1)
         assert membres["rang_typique"].iloc[distances.argmin()] == 1
     assert resultat["silhouette"].between(-1, 1).all()
@@ -182,6 +186,16 @@ def test_transformation_log_standardisation_et_valeurs_manquantes():
     attendu = (np.median(log) - np.mean([*log, np.median(log)])) / np.std([*log, np.median(log)])
     assert math.isclose(standard.loc["04", "eolien_densite"], attendu)
     assert math.isclose(standard.loc["03", "port"], standard.loc["01", "port"])
+
+
+def test_les_presences_pesent_moins_dans_les_distances():
+    donnees, _ = jeu()
+    standard = typologie.transformer(typologie.variables(donnees))
+    pondere = typologie.ponderer(standard, 0.5)
+    assert np.allclose(pondere["port"], standard["port"] * 0.5)
+    assert np.allclose(pondere["aeroport"], standard["aeroport"] * 0.5)
+    densites = [c for c in standard if c not in ("port", "aeroport")]
+    pd.testing.assert_frame_equal(pondere[densites], standard[densites])
 
 
 def test_nommer_un_groupe_d_apres_son_centre():
