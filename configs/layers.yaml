@@ -558,6 +558,10 @@ layers:
     analytics:
       analysis: regression
       territory: departement
+      limitations: >-
+        Association statistique, pas causalité : le modèle ignore la ressource naturelle
+        (vent, soleil, relief), le foncier et les politiques locales, qui expliquent
+        l'essentiel des écarts. Installations de 1 MW et plus seulement.
     datasets:
       - odre-registre-production
       - wikidata-centrales
@@ -567,6 +571,21 @@ layers:
     attribution: >-
       Résidus : analyse de l'atlas d'après © ODRE, © Ministère de la Transition écologique
       et © INSEE (Licence Ouverte), Wikidata (CC0)
+    style:
+      # Rampe divergente rouge-bleu (ColorBrewer RdBu, lisible en vision des
+      # couleurs altérée) centrée sur 0, sur le résidu studentisé : au-delà de
+      # ±2, un écart que le modèle ne produit qu'environ une fois sur vingt ;
+      # paliers fixes, comparables d'un calcul à l'autre.
+      colorRamp:
+        attribute: residu_studentise
+        kind: diverging
+        center: 0
+        stops:
+          - { value: -2, color: "#2166ac" }
+          - { value: -1, color: "#92c5de" }
+          - { value: 0, color: "#f7f7f7" }
+          - { value: 1, color: "#f4a582" }
+          - { value: 2, color: "#b2182b" }
     filters:
       - { attribute: residu_studentise, label: Résidu studentisé, kind: range }
       - { attribute: influent, label: Département influent, kind: boolean }

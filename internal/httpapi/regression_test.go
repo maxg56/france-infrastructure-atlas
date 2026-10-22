@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
 	"github.com/maxg56/france-infrastructure-atlas/internal/database"
 	"github.com/maxg56/france-infrastructure-atlas/internal/testkit"
 )
@@ -101,6 +103,36 @@ func TestRegression(t *testing.T) {
 		var body errorBody
 		if res := getJSON(t, srv.URL+"/api/v1/export?format=csv&layer=regression-residus", &body); res.StatusCode != http.StatusForbidden {
 			t.Fatalf("export: %d", res.StatusCode)
+		}
+	})
+
+	t.Run("the catalog serves the diverging ramp and the limitations, tiles carry the residual", func(t *testing.T) {
+		var body catalog.Catalog
+		getJSON(t, srv.URL+"/api/v1/layers", &body)
+		i := slices.IndexFunc(body.Layers, func(l catalog.Layer) bool { return l.ID == "regression-residus" })
+		if i < 0 {
+			t.Fatal("layer not served")
+		}
+		l := body.Layers[i]
+		r := l.Style.ColorRamp
+		if r == nil || r.Attribute != "residu_studentise" || r.Kind != catalog.RampDiverging || r.Center == nil || *r.Center != 0 ||
+			len(r.Stops) != 5 || r.Stops[0].Value != -2 || r.Stops[4].Value != 2 || r.NoDataColor == "" {
+			t.Fatalf("colorRamp = %s", mustJSON(t, r))
+		}
+		if l.Analytics.Run == nil || !strings.Contains(l.Analytics.Limitations, "pas causalité") {
+			t.Fatalf("analytics = %s", mustJSON(t, l.Analytics))
+		}
+		// Lyon, inside the Rhône fixture.
+		x, y := tileAt(4.85, 45.75, 6)
+		tile := getTile(t, srv.URL, "regression-residus", 6, x, y, "", "")
+		var rhone map[string]any
+		for _, f := range tile.features {
+			if f["id"] == "regression-residus:69" {
+				rhone = f
+			}
+		}
+		if tile.status != http.StatusOK || rhone == nil || rhone["residu_studentise"] != -2.4 {
+			t.Fatalf("tile %d: %v", tile.status, tile.features)
 		}
 	})
 }

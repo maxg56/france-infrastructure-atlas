@@ -104,7 +104,7 @@ Analyses disponibles :
 | `accessibilite` | Distance de chaque commune à la gare, à l'aéroport et au port publiés les plus proches (plus proches voisins PostGIS indexés), score de 0 à 100 | Couche « Accessibilité des communes » (choroplèthe, rampe continue) |
 | `regroupements` | Regroupements DBSCAN (rayon de 5 km) des installations éoliennes et solaires : centre, rayon, puissance | Couche « Regroupements éoliens et solaires » (points dimensionnés par la puissance) |
 | `autocorrelation` | Indice de Moran global et local (LISA) de la puissance éolienne et solaire par département, contiguïté reine, permutations à graine fixée | Couches « Zones chaudes et froides » de l'éolien et du solaire |
-| `regression` | Régression de la capacité renouvelable installée par département sur sa superficie, sa densité de population et sa densité industrielle (MCO, Ridge et Lasso en comparaison) ; résidus, VIF, points influents, validation croisée | Couche « Résidus de la régression » de la carte |
+| `regression` | Régression de la capacité renouvelable installée par département sur sa superficie, sa densité de population et sa densité industrielle (MCO, Ridge et Lasso en comparaison) ; résidus, VIF, points influents, validation croisée | Couche « Résidus de la régression » (choroplèthe, rampe divergente centrée sur 0) |
 
 Les trois analyses de qualité se lancent l'une après l'autre
 (`… run --rm analytics qualite_imports`, etc.) ; leurs méthodes et le choix

@@ -447,6 +447,10 @@ def regression(donnees: pd.DataFrame, **parametres: Any) -> pd.DataFrame:
     Le résidu est celui du MCO, sur l'échelle de la cible (``log(1 + MW)``) :
     +0,7 signifie une capacité (plus 1 MW) environ deux fois supérieure à ce
     qu'attend le modèle pour un département de mêmes caractéristiques.
+    La capacité attendue en MW est bornée à 0 : une prédiction sous 0 sur
+    l'échelle log (départements très denses, Paris) ne correspond à aucune
+    capacité, et le résidu reste celui de l'échelle log (positif pour une
+    capacité nulle prédite « en dessous de rien »).
     """
     r = ajuster(donnees, **parametres)
     p = r.preparees
