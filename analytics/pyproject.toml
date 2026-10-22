@@ -37,6 +37,7 @@ module-name = [
     "accessibilite",
     "regroupements",
     "autocorrelation",
+    "regression",
 ]
 module-root = ""
 wheel-exclude = ["**/tests", "**/*.ipynb"]

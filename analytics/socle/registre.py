@@ -15,6 +15,7 @@ ANALYSES = (
     "accessibilite",
     "regroupements",
     "autocorrelation",
+    "regression",
 )
 
 
