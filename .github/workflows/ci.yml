@@ -50,11 +50,32 @@ jobs:
           name: playwright-report
           path: apps/frontend/playwright-report
 
+  analytics:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: analytics
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned by commit (v8.3.2): action tags can be moved.
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990
+        with:
+          version: 0.11.32
+          enable-cache: true
+          cache-dependency-glob: analytics/uv.lock
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Notebooks versionnés sans sorties
+        run: git ls-files -z '*.ipynb' | xargs -0 --no-run-if-empty uv run nbstripout --verify
+      - name: Tests (jeux de données figés, sans base)
+        run: uv run pytest
+
   docker:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        target: [api, frontend]
+        target: [api, frontend, analytics]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --target ${{ matrix.target }} -t atlas-${{ matrix.target }}:ci .
@@ -75,6 +96,8 @@ jobs:
       - name: Le Compose de production est valide et ne publie aucun port
         run: |
           export POSTGRES_USER=ci POSTGRES_PASSWORD=ci ATLAS_DOMAIN=atlas.example
+          # Every profile: the on-demand services (analytics) are checked too.
+          export COMPOSE_PROFILES='*'
           docker compose -f compose.yaml config -q
           published=$(docker compose -f compose.yaml config --format json | jq '[.services[] | select(.ports != null)] | length')
           test "$published" = 0
