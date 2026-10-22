@@ -100,13 +100,14 @@ func TestAnalytics(t *testing.T) {
 		}
 	})
 
-	t.Run("the analytics role reads the published views, the communes and the départements' areas", func(t *testing.T) {
+	t.Run("the analytics role reads the published views, the communes and the views over the territories", func(t *testing.T) {
 		for _, q := range []string{
 			"SELECT count(*) FROM published_infrastructures",
 			"SELECT count(*) FROM published_series_points",
 			"SELECT count(*) FROM published_import_jobs",
 			"SELECT count(*) FROM communes",
 			"SELECT count(*) FROM departements_superficies WHERE superficie_km2 > 0",
+			"SELECT count(*) FROM communes_accessibilite",
 		} {
 			var n, want int
 			if err := analytics.QueryRow(t.Context(), q).Scan(&n); err != nil {
@@ -223,7 +224,8 @@ func TestAnalytics(t *testing.T) {
 			WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p', 'f')
 			  AND has_table_privilege(r.role, c.oid, p.priv)
 			  AND NOT (p.priv = 'SELECT' AND c.relname IN ('published_infrastructures', 'published_series_points',
-			           'published_import_jobs', 'communes', 'departements_superficies', 'spatial_ref_sys', 'geometry_columns', 'geography_columns'))
+			           'published_import_jobs', 'communes', 'departements_superficies', 'communes_accessibilite',
+			           'spatial_ref_sys', 'geometry_columns', 'geography_columns'))
 			ORDER BY 1`)
 		granted, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil || len(granted) != 0 {
