@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# One Dockerfile, two deployable targets: `api` (also holds /app/worker) and `frontend`.
+# One Dockerfile, the deployable targets: `api` (also holds /app/worker), `frontend`,
+# `backup` and `analytics` (Python analyses, run on demand).
 
 # ---- Go API + worker (same image, two binaries) ------------------------------
 FROM golang:1.27-alpine AS api-build
@@ -45,3 +46,26 @@ ENV ATLAS_API_UPSTREAM=http://api:8080 \
     ATLAS_DNS_RESOLVER=127.0.0.11 \
     ATLAS_CSP_MAP_HOSTS="https://*.cartocdn.com https://data.geopf.fr"
 EXPOSE 8080
+
+# ---- Analytics (Python analyses, run on demand) ------------------------------
+FROM python:3.12-slim AS analytics-build
+RUN pip install --no-cache-dir uv==0.11.32
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+WORKDIR /src
+# Dependencies first: their layer is rebuilt only when the lock changes.
+COPY analytics/pyproject.toml analytics/uv.lock analytics/.python-version ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY analytics ./
+RUN uv sync --frozen --no-dev --no-editable
+
+FROM python:3.12-slim AS analytics
+RUN useradd --system --uid 10001 --no-create-home analytics
+COPY --from=analytics-build /app/.venv /app/.venv
+ENV PATH=/app/.venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+USER analytics:analytics
+ENTRYPOINT ["python", "-m", "socle"]

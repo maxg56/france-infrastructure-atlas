@@ -21,6 +21,8 @@ services:
     build: { context: ., target: api }
     environment:
       ATLAS_DATABASE_URL: postgres://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD:-atlas}@db:5432/${POSTGRES_DB:-atlas}?sslmode=disable
+      # Password of the analytics module's login role, set by the API at start.
+      ATLAS_ANALYTICS_PASSWORD: ${ATLAS_ANALYTICS_PASSWORD:-atlas-analytics}
     depends_on:
       db: { condition: service_healthy }
     networks: [internal]
@@ -33,6 +35,22 @@ services:
       ATLAS_DATABASE_URL: postgres://${POSTGRES_USER:-atlas}:${POSTGRES_PASSWORD:-atlas}@db:5432/${POSTGRES_DB:-atlas}?sslmode=disable
     depends_on:
       db: { condition: service_healthy }
+    networks: [internal]
+
+  # Python analyses, on demand only: docker compose -f compose.dev.yaml run --rm analytics <analyse>
+  # (the profile keeps it out of `up`). Reads the published data, writes analytics.*.
+  analytics:
+    build: { context: ., target: analytics }
+    profiles: [analytics]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-atlas}
+      PGUSER: atlas_analytics
+      PGPASSWORD: ${ATLAS_ANALYTICS_PASSWORD:-atlas-analytics}
+    depends_on:
+      db: { condition: service_healthy }
+      # The API applies the migrations and the role's password.
+      api: { condition: service_started }
     networks: [internal]
 
   frontend:

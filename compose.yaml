@@ -1,8 +1,8 @@
 # Production stack, deployed by Coolify from this repository (see docs/DEPLOYMENT.md).
 #
 # Only `frontend` is reachable, through Traefik and Authelia's forward-auth;
-# it relays /api to `api`. The API, the worker, the database and the backups
-# live on the internal network and publish no port.
+# it relays /api to `api`. The API, the worker, the database, the backups and
+# the on-demand analytics jobs live on the internal network and publish no port.
 name: atlas
 
 x-hardening: &hardening
@@ -42,6 +42,8 @@ services:
     build: { context: ., target: api }
     environment:
       <<: *database-url
+      # Password of the analytics module's login role, set at start (empty: no login).
+      ATLAS_ANALYTICS_PASSWORD: ${ATLAS_ANALYTICS_PASSWORD:-}
     tmpfs: [/tmp]
     depends_on:
       db: { condition: service_healthy }
@@ -118,6 +120,27 @@ services:
       - traefik.http.routers.atlas-http.middlewares=atlas-https
       - traefik.http.middlewares.atlas-https.redirectscheme.scheme=https
     networks: [internal, proxy]
+
+  # Python analyses, on demand only (the profile keeps it out of `up`, nothing
+  # schedules it): docker compose run --rm analytics <analyse>. Logs in as
+  # atlas_analytics: reads the published data, writes the analytics schema only.
+  analytics:
+    build: { context: ., target: analytics }
+    profiles: [analytics]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-atlas}
+      PGUSER: atlas_analytics
+      PGPASSWORD: ${ATLAS_ANALYTICS_PASSWORD:-}
+    depends_on:
+      db: { condition: service_healthy }
+      # Healthy once the migrations and the role's password are applied.
+      api: { condition: service_healthy }
+    networks: [internal]
 
   # Daily logical backup of the database, kept for BACKUP_KEEP_DAYS days.
   backup:
