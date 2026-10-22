@@ -6,7 +6,7 @@ import type { FilterValue, LayerFilterValues } from '../layers/filters'
  * (The UI theme is a reader's preference, kept out of shared links.)
  */
 export interface ViewState {
-  view: 'carte' | 'dashboard'
+  view: ViewId
   /** Absent: the whole of metropolitan France. */
   camera?: { center: [number, number]; zoom: number }
   basemap: BasemapId
@@ -20,6 +20,9 @@ export interface ViewState {
   /** Territories shown by the dashboard (none: the whole of France). */
   stats: { level: 'region' | 'departement'; codes: string[] }
 }
+
+export const VIEW_IDS = ['carte', 'dashboard', 'qualite'] as const
+export type ViewId = (typeof VIEW_IDS)[number]
 
 export const BASEMAP_IDS = ['sombre', 'clair', 'plan-ign', 'photo-ign'] as const
 export type BasemapId = (typeof BASEMAP_IDS)[number]
@@ -115,7 +118,8 @@ export function parseView(query: string, basemapDefault: BasemapId = DEFAULT_VIE
     stats: { level: p.get('niveau') === 'dep' ? 'departement' : 'region', codes: [] },
   }
 
-  if (p.get('v') === 'dashboard') state.view = 'dashboard'
+  const view = p.get('v')
+  if (view && (VIEW_IDS as readonly string[]).includes(view)) state.view = view as ViewId
 
   const parts = (p.get('c') ?? '').split(',')
   const [lon, lat] = parts.map(Number)

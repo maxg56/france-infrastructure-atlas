@@ -19,8 +19,9 @@ import { useTheme } from './state/theme'
 import { useViewState } from './state/useViewState'
 import type { BasemapId } from './state/viewState'
 
-// Charts are only loaded with the dashboard.
+// Charts are only loaded with the dashboard and the data quality page.
 const Dashboard = lazy(() => import('./dashboard/Dashboard').then((m) => ({ default: m.Dashboard })))
+const QualityPage = lazy(() => import('./quality/QualityPage').then((m) => ({ default: m.QualityPage })))
 
 /** Metropolitan France, Corsica included. */
 const FRANCE: MapFocus = { bbox: [-5.5, 41.2, 10.0, 51.3] }
@@ -216,6 +217,12 @@ export function App() {
               onChange={(stats) => update({ stats })}
               onShowOnMap={showOnMap}
             />
+          </Suspense>
+        </main>
+      ) : state.view === 'qualite' ? (
+        <main className="flex min-h-0 flex-1">
+          <Suspense fallback={<p role="status" className="p-6 text-sm text-slate-400">Chargement de la qualité des données…</p>}>
+            <QualityPage catalog={catalogData} datasets={datasets.status === 'ready' ? datasets.data : []} />
           </Suspense>
         </main>
       ) : (

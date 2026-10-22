@@ -62,6 +62,14 @@ describe('view state in the URL', () => {
     expect(parseView('couches=a&f.a=subcategory:&f.b=x:1').filters).toEqual({})
   })
 
+  it('names each view but the map in the URL', () => {
+    for (const view of ['dashboard', 'qualite'] as const) {
+      expect(serializeView({ ...DEFAULT_VIEW, view })).toBe(`v=${view}`)
+      expect(parseView(`v=${view}`).view).toBe(view)
+    }
+    expect(parseView('v=carte').view).toBe('carte')
+  })
+
   it('keeps the dashboard territories, valid codes only, without duplicates', () => {
     expect(parseView('v=dashboard&cmp=84,53,84,xx').stats).toEqual({ level: 'region', codes: ['84', '53'] })
     expect(parseView('niveau=dep&cmp=07').stats).toEqual({ level: 'departement', codes: ['07'] })

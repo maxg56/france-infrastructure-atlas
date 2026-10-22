@@ -1,5 +1,5 @@
 // Results of the analytics module, served generically by the API.
-import { getJSON } from './client'
+import { ApiError, getJSON } from './client'
 
 /** One computation of an analysis, as recorded by the module. */
 export interface AnalysisRun {
@@ -21,7 +21,15 @@ export interface AnalysisResult<Row> {
   rows: Row[]
 }
 
-/** GET /api/v1/analytics/{analysis}; an ApiError 404 when it is unknown or not computed yet. */
-export function fetchAnalysis<Row>(analysis: string, signal?: AbortSignal): Promise<AnalysisResult<Row>> {
-  return getJSON<AnalysisResult<Row>>(`/api/v1/analytics/${encodeURIComponent(analysis)}`, signal)
+/**
+ * GET /api/v1/analytics/{analysis}; null when the analysis is unknown or not
+ * computed yet (404), which every page shows as « pas encore calculée ».
+ */
+export async function fetchAnalysis<Row>(analysis: string, signal?: AbortSignal): Promise<AnalysisResult<Row> | null> {
+  try {
+    return await getJSON<AnalysisResult<Row>>(`/api/v1/analytics/${encodeURIComponent(analysis)}`, signal)
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null
+    throw err
+  }
 }

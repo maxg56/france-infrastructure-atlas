@@ -1,0 +1,98 @@
+{
+ "analysis": "qualite_completude",
+ "run": {
+  "version": "1",
+  "computedAt": "2026-10-22T09:18:00Z",
+  "durationMs": 35,
+  "parameters": {},
+  "dataVersions": {
+   "sncf-gares": 2,
+   "odre-registre-production": 1
+  },
+  "inputRows": 370,
+  "outputRows": 9
+ },
+ "rows": [
+  {
+   "attribut": "departement",
+   "completude": 0.982353,
+   "datasetId": "odre-registre-production",
+   "layer": "production-installations",
+   "objets": 340,
+   "renseignes": 334,
+   "scoreSource": 0.844118
+  },
+  {
+   "attribut": "exploitant",
+   "completude": 0.332353,
+   "datasetId": "odre-registre-production",
+   "layer": "production-installations",
+   "objets": 340,
+   "renseignes": 113,
+   "scoreSource": 0.844118
+  },
+  {
+   "attribut": "nb_groupes",
+   "completude": 1,
+   "datasetId": "odre-registre-production",
+   "layer": "production-installations",
+   "objets": 340,
+   "renseignes": 340,
+   "scoreSource": 0.844118
+  },
+  {
+   "attribut": "puissance_mw",
+   "completude": 1,
+   "datasetId": "odre-registre-production",
+   "layer": "production-installations",
+   "objets": 340,
+   "renseignes": 340,
+   "scoreSource": 0.844118
+  },
+  {
+   "attribut": "statut",
+   "completude": 0.75,
+   "datasetId": "odre-registre-production",
+   "layer": "production-installations",
+   "objets": 340,
+   "renseignes": 255,
+   "scoreSource": 0.844118
+  },
+  {
+   "attribut": "subcategory",
+   "completude": 1,
+   "datasetId": "odre-registre-production",
+   "layer": "production-installations",
+   "objets": 340,
+   "renseignes": 340,
+   "scoreSource": 0.844118
+  },
+  {
+   "attribut": "code_uic",
+   "completude": 1,
+   "datasetId": "sncf-gares",
+   "layer": "rail-gares",
+   "objets": 30,
+   "renseignes": 30,
+   "scoreSource": 0.833333
+  },
+  {
+   "attribut": "departement",
+   "completude": 1,
+   "datasetId": "sncf-gares",
+   "layer": "rail-gares",
+   "objets": 30,
+   "renseignes": 30,
+   "scoreSource": 0.833333
+  },
+  {
+   "attribut": "trigramme",
+   "completude": 0.5,
+   "datasetId": "sncf-gares",
+   "layer": "rail-gares",
+   "objets": 30,
+   "renseignes": 15,
+   "scoreSource": 0.833333
+  }
+ ]
+}

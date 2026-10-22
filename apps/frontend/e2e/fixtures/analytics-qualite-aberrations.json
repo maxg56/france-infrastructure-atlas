@@ -1,0 +1,71 @@
+{
+ "analysis": "qualite_aberrations",
+ "run": {
+  "version": "1",
+  "computedAt": "2026-10-22T09:18:00Z",
+  "durationMs": 644,
+  "parameters": {
+   "k": 3.0,
+   "arbres": 200,
+   "graine": 0,
+   "minimum": 20,
+   "seuil_if": 0.75
+  },
+  "dataVersions": {
+   "sncf-gares": 2,
+   "odre-registre-production": 1
+  },
+  "inputRows": 680,
+  "outputRows": 3
+ },
+ "rows": [
+  {
+   "aberrantIf": true,
+   "aberrantIqr": false,
+   "attribut": "puissance_mw",
+   "borneBasse": 17.782,
+   "borneHaute": 67767.4,
+   "datasetId": "odre-registre-production",
+   "echelle": "log",
+   "effectif": 40,
+   "infrastructureId": "odre-registre-production:307",
+   "layer": "production-installations",
+   "nom": "Installation 307",
+   "scoreIf": 0.758069,
+   "subcategory": "nucleaire",
+   "valeur": 6995.21
+  },
+  {
+   "aberrantIf": true,
+   "aberrantIqr": true,
+   "attribut": "puissance_mw",
+   "borneBasse": 0.227419,
+   "borneHaute": 100.431,
+   "datasetId": "odre-registre-production",
+   "echelle": "log",
+   "effectif": 300,
+   "infrastructureId": "odre-registre-production:11",
+   "layer": "production-installations",
+   "nom": "Installation 11",
+   "scoreIf": 0.870489,
+   "subcategory": "solaire",
+   "valeur": 0.00561869
+  },
+  {
+   "aberrantIf": true,
+   "aberrantIqr": true,
+   "attribut": "puissance_mw",
+   "borneBasse": 0.227419,
+   "borneHaute": 100.431,
+   "datasetId": "odre-registre-production",
+   "echelle": "log",
+   "effectif": 300,
+   "infrastructureId": "odre-registre-production:7",
+   "layer": "production-installations",
+   "nom": "Installation 7",
+   "scoreIf": 0.852133,
+   "subcategory": "solaire",
+   "valeur": 2692.11
+  }
+ ]
+}

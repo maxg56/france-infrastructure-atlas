@@ -48,6 +48,7 @@ export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastr
           [
             ['carte', 'Carte'],
             ['dashboard', 'Dashboard'],
+            ['qualite', 'Qualité des données'],
           ] as const
         ).map(([id, label]) => (
           <button

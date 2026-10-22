@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ApiError, fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
+import { fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
 import { fetchAnalysis, type AnalysisResult } from '../api/analysis'
 import type { Catalog, Indicator, Series, StatsTerritory } from '../api/types'
 import type { ViewState } from '../state/viewState'
@@ -402,12 +402,8 @@ function ChartFigure({
 
 type Forecasts = ApiState<AnalysisResult<ForecastRow> | null>
 
-/** The forecasts, or null while the analysis has never been computed (404). */
-const loadForecasts = (signal: AbortSignal) =>
-  fetchAnalysis<ForecastRow>(FORECAST_ANALYSIS, signal).catch((err: unknown) => {
-    if (err instanceof ApiError && err.status === 404) return null
-    throw err
-  })
+/** The forecasts, or null while the analysis has never been computed. */
+const loadForecasts = (signal: AbortSignal) => fetchAnalysis<ForecastRow>(FORECAST_ANALYSIS, signal)
 
 /** Historical series of the territory, as published (nothing interpolated), and their forecasts. */
 function SeriesSection({

@@ -87,6 +87,22 @@ un sens ; une projection prolonge le passé sans prévoir les ruptures, et
 seule l'erreur à un an est validée. Méthode et limites détaillées :
 `analytics/previsions/methode.ipynb`.
 
+Analyses disponibles :
+
+| Analyse | Résultat | Restitution |
+|---------|----------|-------------|
+| `comptages` | Nombre d'Infrastructures publiées par couche et par département | — |
+| `previsions` | Tendance et prévision à trois ans des séries annuelles, intervalles à 80 % et 95 % | Sous chaque série du dashboard |
+| `qualite_imports` | Cartes de contrôle des imports de chaque source (volume importé, taux de rejet, taux de réparation) : limites à 3 sigma et leur incertitude, règles de dérive de type Western Electric, moyenne mobile, comparaison avec la règle des 50 % | Page « Qualité des données » (`?v=qualite`) |
+| `qualite_aberrations` | Valeurs aberrantes des attributs numériques (IQR, Isolation Forest en comparaison) | Page « Qualité des données » |
+| `qualite_completude` | Part des objets publiés qui renseignent chaque attribut, score de complétude par source | Page « Qualité des données » |
+
+Les trois analyses de qualité se lancent l'une après l'autre
+(`… run --rm analytics qualite_imports`, etc.) ; leurs méthodes et le choix
+des seuils sont dans `analytics/qualite_*/methode.ipynb`. L'historique des
+imports n'est lu qu'à travers la vue `published_import_jobs` (imports réussis
+des Datasets validés, compteurs seulement).
+
 ## Production
 
 `compose.yaml` décrit la pile de production (Coolify, Traefik, Authelia,
@@ -139,7 +155,7 @@ le lien de la vue ») et de naviguer avec Précédent / Suivant :
 | `f.<couche>` | Filtres : `attribut:e:v1\|v2` (valeurs), `attribut:r:min~max` (bornes), `attribut:b:1` (oui/non), séparés par `;` |
 | `region`, `dep` | Filtre territorial (codes INSEE) |
 | `sel` | Fiche ouverte (identifiant d'infrastructure) |
-| `v` | Vue : absent pour la carte, `dashboard` |
+| `v` | Vue : absent pour la carte, `dashboard`, `qualite` (page « Qualité des données ») |
 | `cmp`, `niveau` | Territoires du dashboard (codes INSEE séparés par des virgules) ; `niveau=dep` pour des départements |
 
 Le thème (clair ou sombre) est une préférence du lecteur, mémorisée dans le
