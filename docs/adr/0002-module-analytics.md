@@ -65,10 +65,13 @@ pour chaque commune la gare, l'aéroport et le port publiés les plus proches
 et leur distance (requête de plus proches voisins indexée, placée dans une
 vue pour être testée par le seam backend avec ses index), et
 `departements_voisins` (migration `00028`), couples de départements contigus
-calculés sur les contours sans les exposer. Une analyse qui s'affiche sur la carte le
-fait par une couche du catalogue : voir l'ADR 0003. Les tables de
-résultats créées par les migrations reçoivent d'office les droits de
-`atlas_analytics_rw` (privilèges par défaut du schéma).
+calculés sur les contours sans les exposer. Une source statistique sans
+géométrie passe par `published_series_points`, déjà ouverte : la population
+des départements (Dataset `insee-populations-legales`, série `population`),
+lue par la régression (#32), n'a demandé aucun droit nouveau. Une analyse qui
+s'affiche sur la carte le fait par une couche du catalogue : voir l'ADR 0003.
+Les tables de résultats créées par les migrations reçoivent d'office les
+droits de `atlas_analytics_rw` (privilèges par défaut du schéma).
 
 ## Conséquences
 

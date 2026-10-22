@@ -34,6 +34,7 @@ docker compose -f compose.dev.yaml exec api /app/worker import odre-production-r
 docker compose -f compose.dev.yaml exec api /app/worker import georisques-icpe
 docker compose -f compose.dev.yaml exec api /app/worker import wikidata-ports
 docker compose -f compose.dev.yaml exec api /app/worker import ourairports-aeroports
+docker compose -f compose.dev.yaml exec api /app/worker import insee-populations-legales   # population des départements
 docker compose -f compose.dev.yaml exec api /app/worker sources   # sources disponibles
 docker compose -f compose.dev.yaml exec api /app/worker import --force <source>  # publie malgré une baisse de volume attendue
 ```
@@ -103,6 +104,7 @@ Analyses disponibles :
 | `accessibilite` | Distance de chaque commune à la gare, à l'aéroport et au port publiés les plus proches (plus proches voisins PostGIS indexés), score de 0 à 100 | Couche « Accessibilité des communes » (choroplèthe, rampe continue) |
 | `regroupements` | Regroupements DBSCAN (rayon de 5 km) des installations éoliennes et solaires : centre, rayon, puissance | Couche « Regroupements éoliens et solaires » (points dimensionnés par la puissance) |
 | `autocorrelation` | Indice de Moran global et local (LISA) de la puissance éolienne et solaire par département, contiguïté reine, permutations à graine fixée | Couches « Zones chaudes et froides » de l'éolien et du solaire |
+| `regression` | Régression de la capacité renouvelable installée par département sur sa superficie, sa densité de population et sa densité industrielle (MCO, Ridge et Lasso en comparaison) ; résidus, VIF, points influents, validation croisée | Couche « Résidus de la régression » de la carte |
 
 Les trois analyses de qualité se lancent l'une après l'autre
 (`… run --rm analytics qualite_imports`, etc.) ; leurs méthodes et le choix
@@ -135,6 +137,19 @@ des temps de trajet** ; installations du registre placées au centre de leur
 commune (les regroupements sont des pôles de communes équipées) ; zones
 locales au seuil de 5 % sans correction des tests multiples. Méthodes :
 `analytics/{accessibilite,regroupements,autocorrelation}/methode.ipynb`.
+
+`regression` met en regard la capacité renouvelable installée (installations
+de 1 MW et plus) de chaque département et sa superficie (contours IGN), sa
+densité de population (populations légales INSEE, `worker import
+insee-populations-legales`) et sa densité de grands sites industriels. Le
+modèle linéaire (moindres carrés, erreurs-types robustes) est comparé à Ridge
+et Lasso en validation croisée imbriquée ; ses résidus désignent les
+départements au-dessus ou en dessous de ce qu'il attend, avec les mesures
+d'influence (levier, distance de Cook). **Limites :** une association, pas une
+causalité — la ressource naturelle (vent, soleil, relief), absente du modèle,
+explique l'essentiel des résidus ; installations de 1 MW et plus seulement ;
+un seul millésime de population ; dépendance spatiale non traitée. Méthode et
+limites : `analytics/regression/methode.ipynb`.
 
 ## Production
 

@@ -49,6 +49,10 @@ vulnérabilité, aucune donnée non publique.
 - **Typologie** — Analyse qui range les départements en groupes de profils
   d'infrastructures voisins ; chaque groupe a un libellé, une description et
   ses départements les plus typiques.
+- **Résidu** — écart d'un département à la capacité renouvelable qu'attend
+  l'Analyse `regression` d'après sa superficie, sa densité de population et sa
+  densité industrielle : au-dessus (> 0) ou en dessous (< 0) de l'attendu. Une
+  association statistique, jamais une explication causale.
 
 ## Décisions
 
