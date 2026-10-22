@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, Layer } from '../api/types'
-import { analyticsFeature, columnKey, groupSummary, territoryRow } from './results'
+import { analyticsFeature, columnKey, featureRow, groupSummary, keyColumn } from './results'
 
 const run = { version: '1', computedAt: '2026-10-22T08:00:00Z' }
 
@@ -72,10 +72,28 @@ describe('analyticsFeature', () => {
   })
 })
 
-describe('territoryRow', () => {
+describe('featureRow', () => {
   it('finds the row of a territory by its code', () => {
-    expect(territoryRow(typology, rows, '07')?.rangTypique).toBe(1)
-    expect(territoryRow(typology, rows, '13')).toBeUndefined()
+    expect(featureRow(typology, rows, '07')?.rangTypique).toBe(1)
+    expect(featureRow(typology, rows, '13')).toBeUndefined()
+  })
+
+  it('finds the row of an object with its own geometry by its key', () => {
+    const points: Layer = {
+      ...stations,
+      id: 'regroupements',
+      geometryType: 'point',
+      analytics: { analysis: 'regroupements', geometry: 'geom', key: 'regroupement', name: 'libelle', run },
+    }
+    const objects = [
+      { regroupement: 'eolien-1', libelle: 'Regroupement éolien 1' },
+      { regroupement: 'eolien-2', libelle: 'Regroupement éolien 2' },
+    ]
+    expect(keyColumn(points)).toBe('regroupement')
+    expect(keyColumn(typology)).toBe('departement')
+    expect(keyColumn(stations)).toBeUndefined()
+    expect(featureRow(points, objects, 'eolien-2')?.libelle).toBe('Regroupement éolien 2')
+    expect(featureRow(stations, objects, 'eolien-2')).toBeUndefined()
   })
 })
 

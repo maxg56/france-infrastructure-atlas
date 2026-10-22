@@ -34,11 +34,16 @@ type Query struct {
 
 // AnalyticsSource reads a layer from the latest run of an analysis: the rows
 // of analytics.analytics_<Analysis>, each drawn as the Territoire ("region",
-// "departement" or "commune") whose code is in its column named Territory.
-// Both names are validated by the catalog.
+// "departement" or "commune") whose code is in its column named Territory,
+// or, when Geometry is set, with the geometry of that column, identified by
+// its Key column, named by its Name column and located by its "region" and
+// "departement" columns. All names are validated by the catalog.
 type AnalyticsSource struct {
 	Analysis  string
 	Territory string
+	Geometry  string
+	Key       string
+	Name      string
 }
 
 // territorySQL selects the territories of a level with the columns of an
@@ -51,33 +56,49 @@ var territorySQL = map[string]string{
 
 // relation returns the relation q reads, with the columns of
 // published_infrastructures: the view itself, or for an analytics layer the
-// rows of the analysis's latest run, joined to their territory. Such a
-// feature's id is "<layer>:<territory code>", its name the territory's, and
-// its attributes the row's other columns; it has no subcategory nor dataset.
+// rows of the analysis's latest run, joined to their territory or with their
+// own geometry. Such a feature's id is "<layer>:<territory code or key>",
+// its name the territory's (or the name column's), and its attributes the
+// row's other columns; it has no subcategory nor dataset.
 func relation(q Query, args *[]any) (string, error) {
-	if q.Source == nil {
+	src := q.Source
+	if src == nil {
 		return "published_infrastructures", nil
-	}
-	territory, ok := territorySQL[q.Source.Territory]
-	if !ok {
-		return "", fmt.Errorf("unknown territory level %q", q.Source.Territory)
 	}
 	arg := func(v any) int {
 		*args = append(*args, v)
 		return len(*args)
 	}
-	table := pgx.Identifier{"analytics", "analytics_" + q.Source.Analysis}.Sanitize()
-	key := pgx.Identifier{q.Source.Territory}.Sanitize()
-	layer, analysis, column := arg(q.Layer), arg(q.Source.Analysis), arg(q.Source.Territory)
+	table := pgx.Identifier{"analytics", "analytics_" + src.Analysis}.Sanitize()
+	latest := fmt.Sprintf(`a.run_id = (SELECT id FROM analytics.analytics_runs WHERE analysis = $%d
+			ORDER BY computed_at DESC, id DESC LIMIT 1)`, arg(src.Analysis))
+	layer := arg(q.Layer)
+	if src.Geometry != "" {
+		geom, key, name := pgx.Identifier{src.Geometry}.Sanitize(), pgx.Identifier{src.Key}.Sanitize(), pgx.Identifier{src.Name}.Sanitize()
+		// Structural columns are not attributes.
+		drop := arg([]string{"run_id", src.Geometry, src.Key, src.Name, "region", "departement"})
+		return fmt.Sprintf(`(
+		SELECT $%[1]d::text || ':' || a.%[3]s::text AS id, a.%[4]s::text AS name, $%[1]d::text AS layer,
+			NULL::text AS subcategory, a.region::text AS region, a.departement::text AS departement,
+			to_jsonb(a) - $%[2]d::text[] AS attributes, a.%[5]s::geometry AS geom, NULL::text AS dataset_id
+		FROM %[6]s a
+		WHERE %[7]s
+	)`, layer, drop, key, name, geom, table, latest), nil
+	}
+	territory, ok := territorySQL[src.Territory]
+	if !ok {
+		return "", fmt.Errorf("unknown territory level %q", src.Territory)
+	}
+	key := pgx.Identifier{src.Territory}.Sanitize()
+	column := arg(src.Territory)
 	return fmt.Sprintf(`(
 		SELECT $%[1]d::text || ':' || t.code AS id, t.nom AS name, $%[1]d::text AS layer, NULL::text AS subcategory,
-			t.region, t.departement, to_jsonb(a) - 'run_id' - $%[3]d::text AS attributes, t.geom,
+			t.region, t.departement, to_jsonb(a) - 'run_id' - $%[2]d::text AS attributes, t.geom,
 			NULL::text AS dataset_id
-		FROM %[4]s a
-		JOIN (%[5]s) t ON t.code = a.%[6]s
-		WHERE a.run_id = (SELECT id FROM analytics.analytics_runs WHERE analysis = $%[2]d
-			ORDER BY computed_at DESC, id DESC LIMIT 1)
-	)`, layer, analysis, column, table, territory, key), nil
+		FROM %[3]s a
+		JOIN (%[4]s) t ON t.code = a.%[5]s
+		WHERE %[6]s
+	)`, layer, column, table, territory, key, latest), nil
 }
 
 // conditions returns the SQL conditions (on alias i) selecting q's layer,

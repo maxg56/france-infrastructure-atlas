@@ -121,19 +121,44 @@ const (
 var AnalysisName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,52}$`)
 
 // AnalyticsSource feeds a layer from the latest run of an analysis of the
-// analytics module: one feature per row of analytics.analytics_<Analysis>,
-// drawn with the boundary of the Territoire whose code is in the row's
-// column named after Territory ("departement": the département code). The
-// other columns are the features' attributes, which filters and the detail
-// sheet use like Infrastructure attributes.
+// analytics module: one feature per row of analytics.analytics_<Analysis>.
+// A row is drawn either with the boundary of the Territoire whose code is in
+// its column named after Territory ("departement": the département code), or
+// with its own geometry, in the column named Geometry, identified by its Key
+// column and named by its Name column. The other columns are the features'
+// attributes, which filters and the detail sheet use like Infrastructure
+// attributes.
 type AnalyticsSource struct {
-	Analysis  string           `json:"analysis" yaml:"analysis"`
-	Territory TerritoryLevel   `json:"territory" yaml:"territory"`
-	Groups    *AnalyticsGroups `json:"groups,omitempty" yaml:"groups"`
+	Analysis  string         `json:"analysis" yaml:"analysis"`
+	Territory TerritoryLevel `json:"territory,omitempty" yaml:"territory"`
+	// Geometry is a geometry(…, 4326) column of the table, whose rows then
+	// also have "region" and "departement" columns (codes, or NULL).
+	Geometry string `json:"geometry,omitempty" yaml:"geometry"`
+	// Key identifies a row within a run (required with Geometry).
+	Key string `json:"key,omitempty" yaml:"key"`
+	// Name names a row: the feature's name with Geometry (required), the
+	// title of its detail sheet in any case (optional with Territory).
+	Name   string           `json:"name,omitempty" yaml:"name"`
+	Groups *AnalyticsGroups `json:"groups,omitempty" yaml:"groups"`
+	// Limitations tells, in one or two sentences, what the results do not
+	// say (shown with the detail sheet).
+	Limitations string `json:"limitations,omitempty" yaml:"limitations"`
 	// Run is the latest run, set when the catalog is served; nil when the
 	// analysis has not been computed yet.
 	Run *AnalyticsRun `json:"run" yaml:"-"`
 }
+
+// KeyColumn is the column identifying a row: the territory code, or Key.
+func (a AnalyticsSource) KeyColumn() string {
+	if a.Geometry != "" {
+		return a.Key
+	}
+	return string(a.Territory)
+}
+
+// TerritoryColumns are the columns of a table with its own geometry that
+// locate each row in the Territoires (region and département filters).
+var TerritoryColumns = []string{"region", "departement"}
 
 // AnalyticsGroups declares that each row belongs to a group computed by the
 // analysis (a typology). Groups are only known once computed: the catalog is
@@ -157,12 +182,21 @@ type AnalyticsRun struct {
 }
 
 // Columns lists the columns the layer reads from its analysis table: the
-// territory code, then every attribute it filters, colours or displays.
+// territory code, or the key, name, geometry and territory columns, then
+// every attribute it names, filters, colours or displays.
 func (a AnalyticsSource) Columns(l Layer) []string {
-	cols := []string{string(a.Territory)}
+	var cols []string
 	add := func(c string) {
 		if c != "" && !slices.Contains(cols, c) {
 			cols = append(cols, c)
+		}
+	}
+	add(a.KeyColumn())
+	add(a.Name)
+	if a.Geometry != "" {
+		add(a.Geometry)
+		for _, c := range TerritoryColumns {
+			add(c)
 		}
 	}
 	if g := a.Groups; g != nil {
@@ -738,8 +772,9 @@ func (l Layer) validateIcons() []error {
 
 var territoryLevels = []TerritoryLevel{TerritoryRegion, TerritoryDepartement, TerritoryCommune}
 
-// validateAnalytics checks an analytics layer: it draws territories from the
-// results of an analysis, so the options about Infrastructures do not apply.
+// validateAnalytics checks an analytics layer: it draws territories, or the
+// geometries of its rows, from the results of an analysis, so the options
+// about Infrastructures do not apply.
 func validateAnalytics(l Layer, datasets map[string]bool) []error {
 	var errs []error
 	fail := func(format string, args ...any) {
@@ -749,11 +784,37 @@ func validateAnalytics(l Layer, datasets map[string]bool) []error {
 	if !AnalysisName.MatchString(a.Analysis) {
 		fail("analysis %q must match %s", a.Analysis, AnalysisName)
 	}
-	if !slices.Contains(territoryLevels, a.Territory) {
-		fail("unknown territory %q (want one of %v)", a.Territory, territoryLevels)
+	// Columns that are not attributes: no filter nor sheet line on them.
+	structural := []string{}
+	switch {
+	case (a.Territory == "") == (a.Geometry == ""):
+		fail("declare either territory (rows drawn as territories) or geometry (a geometry column), not both")
+	case a.Territory != "":
+		if !slices.Contains(territoryLevels, a.Territory) {
+			fail("unknown territory %q (want one of %v)", a.Territory, territoryLevels)
+		}
+		if l.GeometryType != GeometryPolygon {
+			fail("the layer draws territories: geometryType must be polygon")
+		}
+		if a.Key != "" {
+			fail("key is the territory code: declare none")
+		}
+		structural = append(structural, string(a.Territory))
+	default:
+		cols := []string{a.Geometry, a.Key, a.Name}
+		for _, c := range cols {
+			if !attributeName.MatchString(c) || slices.Contains(TerritoryColumns, c) {
+				fail("geometry, key and name must be columns matching %s, other than %v (got %q)", attributeName, TerritoryColumns, c)
+			}
+		}
+		if a.Geometry == a.Key || a.Geometry == a.Name || a.Key == a.Name {
+			fail("geometry, key and name must be three different columns")
+		}
+		structural = append(structural, cols...)
+		structural = append(structural, TerritoryColumns...)
 	}
-	if l.GeometryType != GeometryPolygon {
-		fail("the layer draws territories: geometryType must be polygon")
+	if a.Name != "" && !attributeName.MatchString(a.Name) {
+		fail("name %q must match %s", a.Name, attributeName)
 	}
 	if len(l.Datasets) == 0 {
 		fail("datasets must list the Datasets the analysis reads (they are cited as its sources)")
@@ -761,22 +822,26 @@ func validateAnalytics(l Layer, datasets map[string]bool) []error {
 	if l.ExportAllowed {
 		fail("results derived from the sources are not exported: exportAllowed must be false")
 	}
-	if l.Dedup != nil || l.GeometryPrecision != 0 || l.Style.SizeBy != nil {
-		fail("dedup, geometryPrecision and style.sizeBy only apply to Infrastructures")
+	if l.Dedup != nil || l.GeometryPrecision != 0 {
+		fail("dedup and geometryPrecision only apply to Infrastructures")
 	}
-	// Feature ids are "<layer>:<territory code>": they must not look like the
-	// id of an Infrastructure ("<dataset>:<source id>").
+	// Symbols sized by value need points of their own.
+	if l.Style.SizeBy != nil && (a.Geometry == "" || l.GeometryType != GeometryPoint) {
+		fail("style.sizeBy needs points: a geometry column and geometryType point")
+	}
+	// Feature ids are "<layer>:<key>": they must not look like the id of an
+	// Infrastructure ("<dataset>:<source id>").
 	if datasets[l.ID] {
 		fail("the layer id is also a dataset id")
 	}
 	for _, f := range l.Filters {
-		if f.Attribute == "subcategory" || f.Attribute == string(a.Territory) {
-			fail("filter %q: analysis rows have no subcategory, and the territory is not an attribute", f.Attribute)
+		if f.Attribute == "subcategory" || slices.Contains(structural, f.Attribute) {
+			fail("filter %q: analysis rows have no subcategory, and %v are not attributes", f.Attribute, structural)
 		}
 	}
 	for _, at := range l.Attributes {
-		if at.Attribute == string(a.Territory) {
-			fail("attribute %q: the territory is not an attribute", at.Attribute)
+		if slices.Contains(structural, at.Attribute) {
+			fail("attribute %q: %v are not attributes", at.Attribute, structural)
 		}
 	}
 	g := a.Groups

@@ -15,7 +15,7 @@ export function columnKey(column: string): string {
 /** The value of a catalog column (snake_case) in a row. */
 export const cell = (row: Row, column: string): unknown => row[columnKey(column)]
 
-/** The analytics layer and territory code a feature id ("<layer>:<code>") designates, if any. */
+/** The analytics layer and row key (territory code or key) a feature id ("<layer>:<key>") designates, if any. */
 export function analyticsFeature(catalog: Catalog, id: string): { layer: Layer; code: string } | undefined {
   for (const layer of catalog.layers) {
     if (layer.analytics && id.startsWith(`${layer.id}:`)) return { layer, code: id.slice(layer.id.length + 1) }
@@ -23,10 +23,16 @@ export function analyticsFeature(catalog: Catalog, id: string): { layer: Layer; 
   return undefined
 }
 
-/** The row of a territory. */
-export function territoryRow(layer: Layer, rows: Row[], code: string): Row | undefined {
-  const territory = layer.analytics?.territory
-  return territory ? rows.find((r) => cell(r, territory) === code) : undefined
+/** The column identifying a row of an analytics layer: its key, or its territory code. */
+export function keyColumn(layer: Layer): string | undefined {
+  const a = layer.analytics
+  return a?.geometry ? a.key : a?.territory
+}
+
+/** The row of a feature, by its key (or territory code). */
+export function featureRow(layer: Layer, rows: Row[], code: string): Row | undefined {
+  const key = keyColumn(layer)
+  return key ? rows.find((r) => String(cell(r, key)) === code) : undefined
 }
 
 function median(values: number[]): number | undefined {
@@ -61,7 +67,7 @@ export interface GroupSummary {
   value: string
   label: string
   description: string | undefined
-  /** Rows of the group, most typical first (by the rank column, else by territory code). */
+  /** Rows of the group, most typical first (by the rank column, else by key). */
   members: Row[]
   /** One line per attribute of the layer's sheet, in catalog order. */
   profile: ProfileLine[]
@@ -70,15 +76,15 @@ export interface GroupSummary {
 /** The group of a typology layer with this value: its members and its profile against all rows. */
 export function groupSummary(layer: Layer, rows: Row[], value: string): GroupSummary | undefined {
   const groups = layer.analytics?.groups
-  const territory = layer.analytics?.territory
-  if (!groups || !territory) return undefined
+  const key = keyColumn(layer)
+  if (!groups || !key) return undefined
   const rank = (r: Row) => {
     const v = groups.rank ? cell(r, groups.rank) : undefined
     return typeof v === 'number' ? v : Infinity
   }
   const members = rows
     .filter((r) => cell(r, groups.attribute) === value)
-    .sort((a, b) => rank(a) - rank(b) || String(cell(a, territory)).localeCompare(String(cell(b, territory))))
+    .sort((a, b) => rank(a) - rank(b) || String(cell(a, key)).localeCompare(String(cell(b, key))))
   const first = members[0]
   if (!first) return undefined
   const description = groups.description ? cell(first, groups.description) : undefined

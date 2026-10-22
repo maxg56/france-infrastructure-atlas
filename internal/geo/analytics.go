@@ -84,3 +84,36 @@ func (s Store) CheckAnalysisColumns(ctx context.Context, analysis string, column
 	}
 	return nil
 }
+
+// CheckAnalysisGeometry verifies that a column of the results table of an
+// analysis is a geometry of one of these types (as declared by its typmod,
+// e.g. geometry(Point, 4326)) in EPSG:4326, with a GiST index for the
+// extent and tile filters.
+func (s Store) CheckAnalysisGeometry(ctx context.Context, analysis, column string, types []string) error {
+	table := "analytics.analytics_" + analysis
+	var (
+		kind    *string
+		srid    *int
+		indexed bool
+	)
+	err := s.Pool.QueryRow(ctx, `
+		SELECT CASE WHEN a.atttypid = 'geometry'::regtype THEN postgis_typmod_type(a.atttypmod) END,
+			CASE WHEN a.atttypid = 'geometry'::regtype THEN postgis_typmod_srid(a.atttypmod) END,
+			EXISTS (SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+				JOIN pg_am am ON am.oid = c.relam
+				WHERE i.indrelid = a.attrelid AND am.amname = 'gist' AND a.attnum = ANY (i.indkey))
+		FROM pg_attribute a
+		WHERE a.attrelid = to_regclass($1) AND a.attname = $2 AND NOT a.attisdropped`,
+		table, column).Scan(&kind, &srid, &indexed)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return fmt.Errorf("table %s has no column %s", table, column)
+	case err != nil:
+		return fmt.Errorf("geometry column of %s: %w", table, err)
+	case kind == nil || srid == nil || !slices.Contains(types, *kind) || *srid != 4326:
+		return fmt.Errorf("column %s of %s must be a geometry(%s, 4326)", column, table, strings.Join(types, " | "))
+	case !indexed:
+		return fmt.Errorf("column %s of %s has no GiST index", column, table)
+	}
+	return nil
+}

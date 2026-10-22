@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -122,6 +123,125 @@ func TestColorRamp(t *testing.T) {
 	for name, c := range invalid {
 		t.Run(name+" is refused", func(t *testing.T) {
 			_, err := load(t, rampLayer(c.style))
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// analyticsLayer is an analytics layer reading the analysis "points" with
+// this source (indented under "analytics:") and these other lines.
+func analyticsLayer(source, rest string) string {
+	return `
+  - id: points-test
+    family: f
+    label: Points
+    renderMode: tiles
+    datasets: [d]
+    exportAllowed: false
+    analytics:
+      analysis: points
+` + source + rest
+}
+
+func TestAnalyticsGeometry(t *testing.T) {
+	const pointSource = `
+      geometry: geom
+      key: identifiant
+      name: libelle`
+	t.Run("a layer drawn with the geometry column of its table", func(t *testing.T) {
+		c, err := load(t, analyticsLayer(pointSource, `
+    geometryType: point
+    filters: [{ attribute: puissance_mw, label: Puissance, kind: range }]
+    style: { sizeBy: { attribute: puissance_mw, max: 500 } }
+    attributes: [{ attribute: puissance_mw, label: Puissance, kind: number }]`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := c.Layers[0]
+		a := l.Analytics
+		if a.KeyColumn() != "identifiant" || a.Territory != "" {
+			t.Fatalf("source = %+v", a)
+		}
+		want := []string{"identifiant", "libelle", "geom", "region", "departement", "puissance_mw"}
+		if got := a.Columns(l); !slices.Equal(got, want) {
+			t.Fatalf("columns = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("a territory layer keyed by its territory, with an optional name", func(t *testing.T) {
+		c, err := load(t, analyticsLayer(`
+      territory: commune
+      name: nom`, `
+    geometryType: polygon`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := c.Layers[0]
+		if got := l.Analytics.Columns(l); l.Analytics.KeyColumn() != "commune" || !slices.Equal(got, []string{"commune", "nom"}) {
+			t.Fatalf("key %s, columns %v", l.Analytics.KeyColumn(), got)
+		}
+	})
+
+	invalid := map[string]struct{ source, rest, want string }{
+		"both territory and geometry": {pointSource + `
+      territory: commune`, `
+    geometryType: point`, "either territory"},
+		"neither": {`
+      name: libelle`, `
+    geometryType: point`, "either territory"},
+		"geometry without key": {`
+      geometry: geom
+      name: libelle`, `
+    geometryType: point`, `(got "")`},
+		"geometry without name": {`
+      geometry: geom
+      key: identifiant`, `
+    geometryType: point`, `(got "")`},
+		"a territory column as key": {`
+      geometry: geom
+      key: departement
+      name: libelle`, `
+    geometryType: point`, `(got "departement")`},
+		"the same column twice": {`
+      geometry: geom
+      key: geom
+      name: libelle`, `
+    geometryType: point`, "three different columns"},
+		"a key with a territory": {`
+      territory: commune
+      key: code`, `
+    geometryType: polygon`, "declare none"},
+		"a territory drawn as points": {`
+      territory: commune`, `
+    geometryType: point`, "geometryType must be polygon"},
+		"a filter on the geometry column": {pointSource, `
+    geometryType: point
+    filters: [{ attribute: geom, label: G, kind: range }]`, `filter "geom"`},
+		"a sheet line of the key": {pointSource, `
+    geometryType: point
+    attributes: [{ attribute: identifiant, label: Id }]`, `attribute "identifiant"`},
+		"sized polygons": {`
+      territory: departement`, `
+    geometryType: polygon
+    filters: [{ attribute: v, label: V, kind: range }]
+    style: { sizeBy: { attribute: v, max: 1 } }
+    attributes: [{ attribute: v, label: V, kind: number }]`, "style.sizeBy needs points"},
+		"a ramp with groups": {`
+      territory: departement
+      groups: { attribute: groupe, label: libelle, colors: ["#000000"] }`, `
+    geometryType: polygon
+    filters:
+      - { attribute: groupe, label: Groupe, kind: enum }
+      - { attribute: v, label: V, kind: range }
+    style:
+      colorRamp: { attribute: v, kind: continuous, stops: [{ value: 0, color: "#000000" }, { value: 1, color: "#ffffff" }] }`,
+			"not both"},
+	}
+	for name, c := range invalid {
+		t.Run(name+" is refused", func(t *testing.T) {
+			_, err := load(t, analyticsLayer(c.source, c.rest))
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err = %v, want %q", err, c.want)
 			}

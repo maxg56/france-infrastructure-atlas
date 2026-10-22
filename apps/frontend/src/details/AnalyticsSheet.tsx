@@ -2,25 +2,32 @@ import { useCallback } from 'react'
 import { fetchAnalysis } from '../api/analysis'
 import type { AnalyticsSource, DatasetInfo, Layer, Territories } from '../api/types'
 import { useApi } from '../api/useApi'
-import { cell, groupSummary, type ProfileLine, type Row, territoryRow } from '../analytics/results'
+import { cell, featureRow, groupSummary, keyColumn, type ProfileLine, type Row } from '../analytics/results'
 import { formatLongDate, formatValue } from './format'
 
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 })
 
-/** "Rhône (69)" for a département; the code alone where names are unknown (communes). */
-function territoryName(territories: Territories | undefined, level: AnalyticsSource['territory'], code: string): string {
-  if (level === 'departement') {
+/**
+ * The name of a row: its name column when the layer declares one, else
+ * "Rhône (69)" for a département, the région's name, or the code alone
+ * where names are unknown.
+ */
+function rowName(source: AnalyticsSource, territories: Territories | undefined, code: string, row: Row | undefined): string {
+  const named = source.name && row ? cell(row, source.name) : undefined
+  if (typeof named === 'string' && named !== '') return named
+  if (source.territory === 'departement') {
     const d = territories?.departements.find((t) => t.code === code)
     return d ? `${d.nom} (${code})` : code
   }
-  if (level === 'region') return territories?.regions.find((t) => t.code === code)?.nom ?? code
+  if (source.territory === 'region') return territories?.regions.find((t) => t.code === code)?.nom ?? code
   return code
 }
 
 /**
- * The sheet of a territory on an analytics layer: its values, and for a
- * typology its group (description, profile against France, most typical
- * territories), with the run and the Datasets the analysis read.
+ * The sheet of a feature of an analytics layer (a territory, or an object of
+ * the analysis): its values, and for a typology its group (description,
+ * profile against France, most typical territories), with the run, the
+ * Datasets the analysis read and its limitations.
  */
 export function AnalyticsSheet({
   layer,
@@ -40,7 +47,8 @@ export function AnalyticsSheet({
 }) {
   const load = useCallback((signal: AbortSignal) => fetchAnalysis<Row>(source.analysis, signal), [source.analysis])
   const state = useApi(load, source.analysis)
-  const name = (c: string) => territoryName(territories, source.territory, c)
+  // Territories, or objects with their own geometry.
+  const [valuesOf, thisOne] = source.territory ? ['Valeurs du territoire', 'ce territoire'] : ["Valeurs de l'objet", 'cet objet']
 
   if (state.status === 'loading') {
     return (
@@ -58,10 +66,12 @@ export function AnalyticsSheet({
     )
   }
   if (state.data === null) {
-    return <p className="text-sm text-slate-400">Analyse pas encore calculée : pas de fiche pour ce territoire.</p>
+    return <p className="text-sm text-slate-400">Analyse pas encore calculée : pas de fiche pour {thisOne}.</p>
   }
   const { analysis, run, rows } = state.data
-  const row = territoryRow(layer, rows, code)
+  const row = featureRow(layer, rows, code)
+  const key = keyColumn(layer)
+  const name = (c: string) => rowName(source, territories, c, featureRow(layer, rows, c))
   const values = row
     ? (layer.attributes ?? [])
         .map((attr) => ({ attr, value: formatValue(attr, cell(row, attr.attribute)) }))
@@ -78,7 +88,7 @@ export function AnalyticsSheet({
         <p className="text-sm text-slate-400">{layer.label}</p>
       </header>
 
-      {row === undefined && <p className="text-sm text-slate-400">Pas de résultat pour ce territoire dans le dernier calcul.</p>}
+      {row === undefined && <p className="text-sm text-slate-400">Pas de résultat pour {thisOne} dans le dernier calcul.</p>}
 
       {group && (
         <GroupSection
@@ -86,15 +96,15 @@ export function AnalyticsSheet({
           group={group}
           color={layer.style?.colorBy?.colors.find((c) => c.value === group.value)?.color}
           current={code}
-          territory={source.territory}
+          keyColumn={key ?? ''}
           name={name}
           onChoose={onChoose}
         />
       )}
 
       {values.length > 0 && (
-        <section aria-label="Valeurs du territoire">
-          <h3 className="mb-1 text-sm font-medium text-slate-200">Valeurs du territoire</h3>
+        <section aria-label={valuesOf}>
+          <h3 className="mb-1 text-sm font-medium text-slate-200">{valuesOf}</h3>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             {values.map(({ attr, value }) => (
               <div key={attr.attribute} className="contents">
@@ -126,9 +136,10 @@ export function AnalyticsSheet({
             </ul>
           </>
         )}
+        {source.limitations && <p className="mt-2 text-slate-300">{source.limitations}</p>}
         <p className="mt-2">
-          Groupes calculés automatiquement à partir de sources ouvertes aux couvertures inégales : un repère de lecture, pas un
-          classement officiel. Méthode et limites : analytics/{analysis}/methode.ipynb.
+          Résultats calculés automatiquement à partir de sources ouvertes aux couvertures inégales : un repère de lecture, pas
+          une donnée officielle. Méthode et limites : analytics/{analysis}/methode.ipynb.
         </p>
       </section>
     </>
@@ -140,7 +151,7 @@ function GroupSection({
   group,
   color,
   current,
-  territory,
+  keyColumn,
   name,
   onChoose,
 }: {
@@ -148,7 +159,7 @@ function GroupSection({
   group: NonNullable<ReturnType<typeof groupSummary>>
   color: string | undefined
   current: string
-  territory: AnalyticsSource['territory']
+  keyColumn: string
   name: (code: string) => string
   onChoose: (id: string) => void
 }) {
@@ -185,7 +196,7 @@ function GroupSection({
         <h4 className="text-xs text-slate-400">Les plus typiques du groupe</h4>
         <ul aria-label="Territoires typiques" className="flex flex-col">
           {typical.map((r: Row) => {
-            const code = String(cell(r, territory))
+            const code = String(cell(r, keyColumn))
             return (
               <li key={code}>
                 {code === current ? (

@@ -20,18 +20,32 @@ import (
 
 // CheckAnalyticsLayers verifies, at start-up and after the migrations, that
 // the results table of every analytics layer exists with the columns the
-// layer reads.
+// layer reads, and that a geometry column has the layer's geometry type, in
+// EPSG:4326, with a spatial index.
 func CheckAnalyticsLayers(ctx context.Context, pool *pgxpool.Pool, c *catalog.Catalog) error {
 	store := geo.Store{Pool: pool}
 	var errs []error
 	for _, l := range c.Layers {
-		if a := l.Analytics; a != nil {
-			if err := store.CheckAnalysisColumns(ctx, a.Analysis, a.Columns(l)); err != nil {
-				errs = append(errs, fmt.Errorf("layer %q: %w", l.ID, err))
-			}
+		a := l.Analytics
+		if a == nil {
+			continue
+		}
+		err := store.CheckAnalysisColumns(ctx, a.Analysis, a.Columns(l))
+		if err == nil && a.Geometry != "" {
+			err = store.CheckAnalysisGeometry(ctx, a.Analysis, a.Geometry, geometryTypes[l.GeometryType])
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("layer %q: %w", l.ID, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// geometryTypes are the PostGIS geometry types a layer of each type draws.
+var geometryTypes = map[catalog.GeometryType][]string{
+	catalog.GeometryPoint:   {"Point", "MultiPoint"},
+	catalog.GeometryLine:    {"LineString", "MultiLineString"},
+	catalog.GeometryPolygon: {"Polygon", "MultiPolygon"},
 }
 
 // analyticsSource is where the geo queries read an analytics layer (nil for
@@ -40,7 +54,10 @@ func analyticsSource(l catalog.Layer) *geo.AnalyticsSource {
 	if l.Analytics == nil {
 		return nil
 	}
-	return &geo.AnalyticsSource{Analysis: l.Analytics.Analysis, Territory: string(l.Analytics.Territory)}
+	a := l.Analytics
+	return &geo.AnalyticsSource{
+		Analysis: a.Analysis, Territory: string(a.Territory), Geometry: a.Geometry, Key: a.Key, Name: a.Name,
+	}
 }
 
 // servedCatalog is the catalog as served: each analytics layer carries its

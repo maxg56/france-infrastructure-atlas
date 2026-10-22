@@ -48,18 +48,25 @@ export interface Layer {
 
 /**
  * The analysis an analytics layer shows: one feature per row of its latest
- * run, drawn as the territory whose code is in the row's `territory` column.
- * Feature ids are "<layer id>:<territory code>".
+ * run, drawn as the territory whose code is in the row's `territory` column,
+ * or with the row's own geometry (its `geometry` column), identified by its
+ * `key` column. Feature ids are "<layer id>:<territory code or key>".
  */
 export interface AnalyticsSource {
   analysis: string
-  territory: 'region' | 'departement' | 'commune'
+  territory?: 'region' | 'departement' | 'commune'
+  /** Column of a row's own geometry; the row then has a key and a name. */
+  geometry?: string
+  key?: string
+  /** Column naming a row (the title of its sheet). */
+  name?: string
   /** For a typology: the columns of each row's group (catalog snake_case names). */
   groups?: { attribute: string; label: string; description?: string; rank?: string }
+  /** What the results do not say, shown with the sheet. */
+  limitations?: string
   /** The latest run; null when the analysis has not been computed yet. */
   run: { version: string; computedAt: string } | null
 }
-
 
 export interface LayerStyle {
   /**

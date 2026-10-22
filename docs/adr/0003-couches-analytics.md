@@ -2,8 +2,10 @@
 
 - **Statut :** accepté
 - **Date :** 22 octobre 2026
-- **Ticket :** #30 (« Typologie des territoires »), mécanisme repris par #31
-  (accessibilité des communes, regroupements) et #32 (résidus de régression)
+- **Ticket :** #30 (« Typologie des territoires »), mécanisme étendu par #31
+  (rampes de couleur, géométrie propre à l'analyse : accessibilité des
+  communes, regroupements, autocorrélation) et repris par #32 (résidus de
+  régression)
 
 ## Contexte
 
@@ -28,7 +30,9 @@ une couche comme les autres pour le frontend et les routes de l'API.
   renderMode: tiles          # ou features
   analytics:
     analysis: typologie      # table analytics.analytics_typologie
-    territory: departement   # region | departement | commune
+    territory: departement   # region | departement | commune (ou geometry, ci-dessous)
+    name: nom                # facultatif : colonne qui titre la fiche
+    limitations: …           # facultatif : ce que les résultats ne disent pas (fiche)
     groups:                  # facultatif : chaque ligne appartient à un groupe
       attribute: groupe
       label: groupe_libelle
@@ -72,13 +76,50 @@ une couche comme les autres pour le frontend et les routes de l'API.
   et territoires les plus typiques (`rank`), puis le calcul (version, date)
   et les Datasets lus (`run.dataVersions`), avec leur licence.
 
+### Géométrie propre à l'analyse (#31)
+
+Quand les lignes ne sont pas des territoires (regroupements d'installations
+calculés par l'analyse), la couche déclare `geometry` à la place de
+`territory` :
+
+```yaml
+  geometryType: point          # point | line | polygon, selon la colonne
+  analytics:
+    analysis: regroupements
+    geometry: geom             # colonne geometry(Point, 4326) de la table
+    key: regroupement          # identifiant d'une ligne dans un calcul
+    name: libelle              # nom de l'objet (carte, recherche q, fiche)
+```
+
+- La table porte aussi les colonnes `region` et `departement` (codes, ou
+  NULL) : les filtres de territoire les lisent, comme pour une
+  Infrastructure. L'analyse les déduit de ses propres données (pour un
+  regroupement : le département de sa plus grande puissance).
+- Un objet a pour identifiant `<couche>:<key>`, pour nom la colonne `name`,
+  pour géométrie la colonne `geometry` ; ses attributs sont les autres
+  colonnes (ni `run_id`, ni ces colonnes structurelles).
+- Au démarrage de l'API, la colonne doit être une `geometry` du type de la
+  couche (`Point`/`MultiPoint`, `LineString`/`MultiLineString`,
+  `Polygon`/`MultiPolygon`, d'après son modificateur de type), en
+  EPSG:4326, avec un index GiST (filtres d'emprise et tuiles) ; sinon l'API
+  refuse de démarrer.
+- Une couche de points d'analyse peut dimensionner ses symboles
+  (`style.sizeBy`) : elle n'a ni indicateur au dashboard ni rang dans une
+  fiche d'Infrastructure, les deux autres usages de cet attribut.
+- L'endpoint générique (ADR 0002) sert la colonne géométrique en GeoJSON
+  (conversion de PostGIS) : une telle table reste petite (quelques
+  centaines de lignes).
+
 ### Validation
 
-Au chargement du catalogue : nom d'analyse et niveau de territoire valides,
-`geometryType: polygon`, `datasets` non vide, `exportAllowed: false`, ni
-`dedup`, ni `geometryPrecision`, ni `sizeBy`, ni icône (réservés aux
-Infrastructures) ; aucun filtre sur `subcategory` ou sur la colonne du
-territoire ; identifiant de couche différent de tout identifiant de Dataset
+Au chargement du catalogue : nom d'analyse valide ; soit un niveau de
+territoire valide avec `geometryType: polygon` et sans `key`, soit
+`geometry`, `key` et `name`, trois colonnes distinctes autres que `region`
+et `departement` ; `datasets` non vide, `exportAllowed: false`, ni `dedup`,
+ni `geometryPrecision` (réservés aux Infrastructures), `sizeBy` seulement
+sur des points à géométrie propre ; aucun filtre ni ligne de fiche sur
+`subcategory` ou sur une colonne structurelle (territoire, clé, nom,
+géométrie) ; identifiant de couche différent de tout identifiant de Dataset
 (les identifiants `<couche>:<code>` ne doivent pas ressembler à ceux des
 Infrastructures, `<dataset>:<id source>`). Pour des groupes : colonnes
 valides, filtre énuméré déclaré **sans valeurs** sur `groups.attribute`, pas
@@ -88,8 +129,10 @@ calcul.
 
 Au démarrage de l'API, après les migrations : la table
 `analytics.analytics_<analyse>` de chaque couche d'analyse doit exister avec
-la colonne du territoire et toutes les colonnes que la couche lit (filtres,
-groupes, fiche) ; sinon l'API refuse de démarrer.
+la colonne du territoire (ou la clé, le nom, la géométrie, `region` et
+`departement`) et toutes les colonnes que la couche lit (filtres, groupes,
+fiche), et une colonne géométrique doit avoir le type, le SRID et l'index
+attendus ; sinon l'API refuse de démarrer.
 
 ### Garde-fous
 
@@ -118,9 +161,8 @@ groupes, fiche) ; sinon l'API refuse de démarrer.
   MapLibre, légende) est le complément attendu.
 - **Résidus par département (#32)** : `territory: departement`, une colonne
   de résidu ; même besoin d'une rampe divergente.
-- **Regroupements de points (#31, DBSCAN)** : la géométrie vient alors de
-  l'analyse et non d'un territoire ; il faudra un autre mode de `relation`
-  (colonne géométrique de la table), à valider de la même façon.
+- **Regroupements de points (#31, DBSCAN)** : géométrie propre à
+  l'analyse (section ci-dessus), points dimensionnés par leur puissance.
 
 ## Conséquences
 

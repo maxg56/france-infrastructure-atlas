@@ -1,0 +1,28 @@
+families:
+  - { id: analyses, label: Analyses territoriales, color: "#34d399" }
+layers:
+  - id: points-test
+    family: analyses
+    label: Points d'une analyse
+    geometryType: point
+    renderMode: tiles
+    minZoom: 3
+    datasets: [odre-registre-production]
+    exportAllowed: false
+    analytics:
+      analysis: points_test
+      geometry: geom
+      key: identifiant
+      name: libelle
+      limitations: Points de test.
+    filters:
+      - { attribute: puissance_mw, label: Puissance, kind: range, unit: MW }
+    style:
+      sizeBy: { attribute: puissance_mw, max: 500 }
+      colorRamp:
+        attribute: puissance_mw
+        kind: continuous
+        stops: [{ value: 0, color: "#ffffcc" }, { value: 500, color: "#253494" }]
+    attributes:
+      - { attribute: puissance_mw, label: Puissance, kind: number, unit: MW }
+      - { attribute: installations, label: Installations, kind: number }
