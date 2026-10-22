@@ -56,6 +56,29 @@ sauvegardes quotidiennes) : voir [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 Pour le frontend en mode dev (`pnpm dev`), Vite relaie `/api` vers
 `http://localhost:8080` (modifiable via `ATLAS_API_URL`).
 
+## Catalogue des couches
+
+`configs/layers.yaml` déclare les Familles et les Couches ; le frontend en
+dérive le panneau des couches, les filtres, la légende et le style de la carte
+sans cas particulier. Le style d'une Couche (`style`) accepte :
+
+| Clé | Contenu |
+|-----|---------|
+| `sizeBy` | Taille des symboles ponctuels : `{ attribute, max }` sur un attribut numérique (surface proportionnelle à la valeur ; sert aussi au rang de la fiche et à la somme du dashboard), ou `{ attribute, sizes: [{ value, scale }] }` sur un filtre énuméré (part de la taille par défaut, dans ]0, 1] ; les autres valeurs gardent la taille par défaut) |
+| `colorBy` | Couleur par valeur d'un filtre énuméré (`colors: [{ value, color }]`) ; les autres valeurs gardent la couleur de la Famille |
+| `icon` | Icône des points (couches ponctuelles seulement), dessinée dans une pastille à la couleur du point ; sans icône, le point reste un disque |
+| `iconBy` | Icône par valeur d'un filtre énuméré (`icons: [{ value, icon }]`, avec `icon`) ; les autres valeurs gardent `icon` |
+
+Icônes connues (jeu fermé, validé au chargement du catalogue) : `gare`,
+`aeroport`, `port`, `usine`, `centrale`, `nucleaire`, `hydraulique`, `eolien`,
+`solaire`, `thermique`, `bioenergies`, `stockage`, `terminal-methanier`,
+`autre`. Ajouter une icône demande un dessin dans
+`apps/frontend/src/map/icons/drawings.ts` et son nom dans
+`internal/catalog/icons.go`. Les dessins sont embarqués dans le frontend ;
+ils viennent de [Maki](https://github.com/mapbox/maki) (Mapbox, CC0 1.0) ou
+ont été dessinés pour l'atlas (CC0 1.0) : voir
+[`apps/frontend/src/map/icons/CREDITS.md`](apps/frontend/src/map/icons/CREDITS.md).
+
 ## Liens de vue
 
 L'état de la vue est dans l'URL, ce qui permet de la partager (bouton « Copier
