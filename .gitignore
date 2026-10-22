@@ -4,3 +4,8 @@ dist/
 apps/frontend/test-results/
 apps/frontend/playwright-report/
 *.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/

@@ -1,0 +1,40 @@
+[project]
+name = "atlas-analytics"
+version = "0.1.0"
+description = "Analyses statistiques de l'atlas : lisent les données publiées, écrivent leurs résultats dans le schéma analytics."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pandas>=2.2",
+    "psycopg[binary]>=3.2",
+    "scikit-learn>=1.5",
+    "statsmodels>=0.14",
+]
+
+[dependency-groups]
+dev = [
+    "nbstripout>=0.8",
+    "pytest>=8",
+    "ruff>=0.8",
+]
+# Pour ouvrir les notebooks de méthode : uv run --group notebooks jupyter lab
+notebooks = ["jupyterlab>=4"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+# Un module par analyse, plus le socle commun, à la racine de analytics/.
+[tool.uv.build-backend]
+module-name = ["socle", "comptages"]
+module-root = ""
+wheel-exclude = ["**/tests", "**/*.ipynb"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib", "--strict-markers"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "PD", "NPY", "RUF"]
