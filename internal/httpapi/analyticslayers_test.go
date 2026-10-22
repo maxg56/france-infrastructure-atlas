@@ -75,15 +75,21 @@ func TestAnalyticsLayers(t *testing.T) {
 		if err := httpapi.CheckAnalyticsLayers(t.Context(), db.Pool, cat); err != nil {
 			t.Fatalf("valid catalog: %v", err)
 		}
-		broken := *cat
-		broken.Layers = slices.Clone(cat.Layers)
-		missingTable := broken.Layers[1]
+		production, err := catalog.Load("../../configs/layers.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := httpapi.CheckAnalyticsLayers(t.Context(), db.Pool, production); err != nil {
+			t.Fatalf("configs/layers.yaml against the migrations: %v", err)
+		}
+		missingTable := cat.Layers[1]
 		missingTable.Analytics = &catalog.AnalyticsSource{Analysis: "absente", Territory: catalog.TerritoryDepartement}
 		missingColumn := cat.Layers[1]
 		missingColumn.Attributes = append(slices.Clone(missingColumn.Attributes),
 			catalog.DisplayAttribute{Attribute: "inexistante", Label: "X", Kind: catalog.DisplayText})
+		broken := *cat
 		broken.Layers = []catalog.Layer{missingTable, missingColumn}
-		err := httpapi.CheckAnalyticsLayers(t.Context(), db.Pool, &broken)
+		err = httpapi.CheckAnalyticsLayers(t.Context(), db.Pool, &broken)
 		if err == nil || !strings.Contains(err.Error(), "analytics.analytics_absente does not exist") ||
 			!strings.Contains(err.Error(), "has no column inexistante") {
 			t.Fatalf("err = %v, want the missing table and column", err)

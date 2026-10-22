@@ -18,6 +18,14 @@
 # Icônes connues : gare, aeroport, port, usine, centrale, nucleaire, hydraulique,
 # eolien, solaire, thermique, bioenergies, stockage, terminal-methanier, autre.
 # Stats : unité du comptage (`countUnit`) et limites affichées au dashboard.
+#
+# Couches d'analyse (`analytics`) : elles montrent le dernier calcul d'une
+# analyse du module analytics/ (table analytics.analytics_<analysis>), une
+# ligne par territoire dessinée avec son contour ; `datasets` liste les
+# Datasets que l'analyse lit (cités comme ses sources). Pour une typologie,
+# `groups` désigne les colonnes du groupe : les valeurs du filtre de groupe et
+# les couleurs (`colors`, dans l'ordre des groupes) sont celles du dernier
+# calcul. Voir docs/adr/0003-couches-analytics.md.
 families:
   - id: production
     label: Production énergétique
@@ -31,6 +39,9 @@ families:
   - id: industrie
     label: Industrie et logistique
     color: "#fb7185"
+  - id: analyses
+    label: Analyses territoriales
+    color: "#34d399"
 
 layers:
   - id: production-installations
@@ -319,6 +330,50 @@ layers:
       - { attribute: iata, label: Code IATA }
       - { attribute: icao, label: Code OACI }
       - { attribute: commune, label: Ville desservie }
+
+  - id: typologie-departements
+    family: analyses
+    label: Typologie des départements
+    geometryType: polygon
+    # 96 contours : tuiles vectorielles, généralisées à chaque niveau de zoom.
+    renderMode: tiles
+    minZoom: 3
+    analytics:
+      analysis: typologie
+      territory: departement
+      groups:
+        attribute: groupe
+        label: groupe_libelle
+        description: groupe_description
+        rank: rang_typique
+        # Une couleur par groupe possible (l'analyse en forme au plus 8).
+        colors: ["#e69f00", "#56b4e9", "#009e73", "#f0e442", "#0072b2", "#d55e00", "#cc79a7", "#bbbbbb"]
+    datasets:
+      - odre-registre-production
+      - wikidata-centrales
+      - sncf-gares
+      - georisques-icpe
+      - rrn-routes
+      - wikidata-ports
+      - ourairports-aeroports
+    # Résultats dérivés des sources : consultables sur la carte et dans la
+    # fiche, sans export de fichier.
+    exportAllowed: false
+    attribution: >-
+      Typologie : analyse de l'atlas d'après © ODRE et © Ministère de la Transition écologique
+      (Licence Ouverte), © SNCF Gares & Connexions (ODbL), Wikidata (CC0), OurAirports (domaine public)
+    filters:
+      - { attribute: groupe, label: Groupe, kind: enum }
+    # Fiche : valeurs du département, dans l'ordre.
+    attributes:
+      - { attribute: eolien_densite, label: Installations éoliennes, kind: number, unit: pour 1 000 km² }
+      - { attribute: solaire_densite, label: Installations solaires, kind: number, unit: pour 1 000 km² }
+      - { attribute: gares_densite, label: Gares de voyageurs, kind: number, unit: pour 1 000 km² }
+      - { attribute: industrie_densite, label: Grands sites industriels, kind: number, unit: pour 1 000 km² }
+      - { attribute: routes_densite, label: Routes nationales, kind: number, unit: km pour 1 000 km² }
+      - { attribute: port, label: Port de commerce }
+      - { attribute: aeroport, label: Aéroport }
+      - { attribute: silhouette, label: Adéquation au groupe (silhouette), kind: number }
 
 # Séries statistiques du dashboard : valeurs annuelles publiées par une source,
 # par région ou pour la France entière. Une valeur absente n'est jamais
