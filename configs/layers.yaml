@@ -429,6 +429,48 @@ layers:
       - { attribute: distance_port_km, label: Distance au port, kind: number, unit: km }
       - { attribute: equipements, label: Équipements pris en compte, kind: number }
 
+  - id: regroupements-production
+    family: analyses
+    label: Regroupements éoliens et solaires
+    geometryType: point
+    # Quelques centaines de points : tuiles vectorielles (pas d'agrégation à
+    # l'affichage, chaque point est déjà un regroupement).
+    renderMode: tiles
+    minZoom: 4
+    analytics:
+      analysis: regroupements
+      geometry: geom
+      key: regroupement
+      name: libelle
+      limitations: >-
+        Regroupements calculés par DBSCAN (rayon de 5 km, 3 installations au moins) sur
+        des installations que le registre place au centre de leur commune : des pôles
+        de communes équipées, pas le tracé des parcs.
+    datasets: [odre-registre-production, wikidata-centrales]
+    exportAllowed: false
+    attribution: "Regroupements : analyse de l'atlas d'après © ODRE — Licence Ouverte ; Wikidata (CC0)"
+    style:
+      colorBy:
+        attribute: filiere
+        colors:
+          - { value: eolien, color: "#38bdf8" }
+          - { value: solaire, color: "#facc15" }
+      # Surface proportionnelle à la puissance du regroupement.
+      sizeBy: { attribute: puissance_mw, max: 2000 }
+    filters:
+      - attribute: filiere
+        label: Filière
+        kind: enum
+        values:
+          - { value: eolien, label: Éolien }
+          - { value: solaire, label: Solaire }
+      - { attribute: puissance_mw, label: Puissance, kind: range, unit: MW }
+      - { attribute: installations, label: Installations, kind: range }
+    attributes:
+      - { attribute: installations, label: Installations regroupées, kind: number }
+      - { attribute: puissance_mw, label: Puissance installée, kind: number, unit: MW }
+      - { attribute: rayon_km, label: Rayon (centre à l'installation la plus éloignée), kind: number, unit: km }
+
 # Séries statistiques du dashboard : valeurs annuelles publiées par une source,
 # par région ou pour la France entière. Une valeur absente n'est jamais
 # remplacée, et des valeurs régionales ne sont jamais additionnées en série

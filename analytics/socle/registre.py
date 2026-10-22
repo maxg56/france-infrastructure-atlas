@@ -13,6 +13,7 @@ ANALYSES = (
     "qualite_completude",
     "typologie",
     "accessibilite",
+    "regroupements",
 )
 
 
