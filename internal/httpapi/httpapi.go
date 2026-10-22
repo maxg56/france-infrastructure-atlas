@@ -45,6 +45,7 @@ func New(d Deps) http.Handler {
 	get(mux, "/api/v1/stats/regions", d.statsRegions)
 	get(mux, "/api/v1/stats/departements", d.statsDepartements)
 	get(mux, "/api/v1/export", d.export)
+	get(mux, "/api/v1/analytics/{analysis}", d.analytics)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "route inconnue : "+r.Method+" "+r.URL.Path)
 	})

@@ -1,7 +1,9 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -14,6 +16,20 @@ import (
 	"github.com/maxg56/france-infrastructure-atlas/internal/testkit"
 )
 
+type analysisBody struct {
+	Analysis string `json:"analysis"`
+	Run      struct {
+		Version      string           `json:"version"`
+		ComputedAt   string           `json:"computedAt"`
+		DurationMs   int              `json:"durationMs"`
+		Parameters   map[string]any   `json:"parameters"`
+		DataVersions map[string]int64 `json:"dataVersions"`
+		InputRows    int              `json:"inputRows"`
+		OutputRows   int              `json:"outputRows"`
+	} `json:"run"`
+	Rows []map[string]json.RawMessage `json:"rows"`
+}
+
 // connectAnalytics logs in as the analytics module does.
 func connectAnalytics(t *testing.T, db *testkit.PostGIS, password string) (*pgxpool.Pool, error) {
 	t.Helper()
@@ -23,6 +39,28 @@ func connectAnalytics(t *testing.T, db *testkit.PostGIS, password string) (*pgxp
 	}
 	t.Cleanup(pool.Close)
 	return pool, pool.Ping(t.Context())
+}
+
+// writeRun replaces the latest run of an analysis, as the module does.
+func writeRun(t *testing.T, pool *pgxpool.Pool, analysis, version string, insertRows func(tx pgx.Tx, runID int64) error) {
+	t.Helper()
+	err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `DELETE FROM analytics.analytics_runs WHERE analysis = $1`, analysis); err != nil {
+			return err
+		}
+		var runID int64
+		if err := tx.QueryRow(t.Context(), `
+			INSERT INTO analytics.analytics_runs
+				(analysis, version, duration_ms, parameters, data_versions, input_rows, output_rows)
+			VALUES ($1, $2, 12, '{"seuil": 1}', '{"odre-registre-production": 1}', 3, 2)
+			RETURNING id`, analysis, version).Scan(&runID); err != nil {
+			return err
+		}
+		return insertRows(tx, runID)
+	})
+	if err != nil {
+		t.Fatalf("write run %s: %v", analysis, err)
+	}
 }
 
 func isPermissionDenied(err error) bool {
@@ -40,6 +78,7 @@ func TestAnalytics(t *testing.T) {
 		odre.NewSeriesAdapter(serveFile(t, "testdata/odre/prod-region-annuelle-filiere.json"), odre.RegionalProduction)); err != nil {
 		t.Fatalf("import series: %v", err)
 	}
+	srv := newServer(t, db, "testdata/catalog-infrastructures.yaml")
 
 	if err := database.SetAnalyticsPassword(t.Context(), db.Pool, "mot-de-passe-de-test"); err != nil {
 		t.Fatalf("set analytics password: %v", err)
@@ -48,6 +87,16 @@ func TestAnalytics(t *testing.T) {
 	if err != nil {
 		t.Fatalf("analytics login: %v", err)
 	}
+
+	t.Run("an analysis not computed yet is a 404", func(t *testing.T) {
+		for _, name := range []string{"comptages", "inconnue", "Comptages", "runs;DROP"} {
+			var body errorBody
+			res := getJSON(t, srv.URL+"/api/v1/analytics/"+name, &body)
+			if res.StatusCode != http.StatusNotFound || body.Error.Code != "not_found" || body.Error.Message == "" {
+				t.Fatalf("%s: got %d %+v, want 404 not_found", name, res.StatusCode, body)
+			}
+		}
+	})
 
 	t.Run("the analytics role reads the published views and the communes", func(t *testing.T) {
 		for _, q := range []string{
@@ -147,6 +196,72 @@ func TestAnalytics(t *testing.T) {
 		}
 	})
 
+	t.Run("a computed analysis is served with its run", func(t *testing.T) {
+		rows := func(tx pgx.Tx, runID int64) error {
+			_, err := tx.Exec(t.Context(), `
+				INSERT INTO analytics.analytics_comptages (run_id, layer, region, departement, count)
+				VALUES ($1, 'production', '84', '69', 2), ($1, 'gares', NULL, NULL, 1)`, runID)
+			return err
+		}
+		writeRun(t, analytics, "comptages", "1", rows)
+		writeRun(t, analytics, "comptages", "2", rows)
+
+		var body analysisBody
+		res := getJSON(t, srv.URL+"/api/v1/analytics/comptages", &body)
+		if res.StatusCode != http.StatusOK || body.Analysis != "comptages" {
+			t.Fatalf("got %d %+v", res.StatusCode, body)
+		}
+		r := body.Run
+		if r.Version != "2" || r.ComputedAt == "" || r.DurationMs != 12 || r.InputRows != 3 || r.OutputRows != 2 ||
+			r.Parameters["seuil"] != float64(1) || r.DataVersions["odre-registre-production"] != 1 {
+			t.Fatalf("run = %+v, want the latest one", r)
+		}
+		// Rows in column order: "gares" before "production".
+		if len(body.Rows) != 2 ||
+			string(body.Rows[0]["layer"]) != `"gares"` || string(body.Rows[0]["region"]) != "null" ||
+			string(body.Rows[1]["departement"]) != `"69"` || string(body.Rows[1]["count"]) != "2" {
+			t.Fatalf("rows = %s", mustJSON(t, body.Rows))
+		}
+		if _, ok := body.Rows[0]["runId"]; ok {
+			t.Fatalf("run_id served: %s", mustJSON(t, body.Rows[0]))
+		}
+		var stored int
+		if err := db.Pool.QueryRow(t.Context(), "SELECT count(*) FROM analytics.analytics_comptages").Scan(&stored); err != nil || stored != 2 {
+			t.Fatalf("previous run's rows kept: %d rows (%v)", stored, err)
+		}
+	})
+
+	t.Run("a later analysis table is writable and served in camelCase, values verbatim", func(t *testing.T) {
+		// Created by the migrations' role, as a later migration would.
+		if _, err := db.Pool.Exec(t.Context(), `
+			CREATE TABLE analytics.analytics_essai (
+				run_id     bigint NOT NULL REFERENCES analytics.analytics_runs (id) ON DELETE CASCADE,
+				serie      text NOT NULL,
+				borne_80_basse numeric NOT NULL
+			)`); err != nil {
+			t.Fatal(err)
+		}
+		writeRun(t, analytics, "essai", "1", func(tx pgx.Tx, runID int64) error {
+			_, err := tx.Exec(t.Context(), `INSERT INTO analytics.analytics_essai VALUES ($1, 'parc', 12345678901234567.25)`, runID)
+			return err
+		})
+		var body analysisBody
+		res := getJSON(t, srv.URL+"/api/v1/analytics/essai", &body)
+		if res.StatusCode != http.StatusOK || len(body.Rows) != 1 ||
+			string(body.Rows[0]["borne80Basse"]) != "12345678901234567.25" || string(body.Rows[0]["serie"]) != `"parc"` {
+			t.Fatalf("got %d %s", res.StatusCode, mustJSON(t, body.Rows))
+		}
+	})
+
+	t.Run("a run without rows is served with an empty list", func(t *testing.T) {
+		writeRun(t, analytics, "comptages", "3", func(pgx.Tx, int64) error { return nil })
+		var body map[string]json.RawMessage
+		res := getJSON(t, srv.URL+"/api/v1/analytics/comptages", &body)
+		if res.StatusCode != http.StatusOK || string(body["rows"]) != "[]" {
+			t.Fatalf("got %d rows=%s", res.StatusCode, body["rows"])
+		}
+	})
+
 	t.Run("without a password the analytics role cannot log in", func(t *testing.T) {
 		if err := database.SetAnalyticsPassword(t.Context(), db.Pool, ""); err != nil {
 			t.Fatalf("clear analytics password: %v", err)
@@ -157,4 +272,13 @@ func TestAnalytics(t *testing.T) {
 			}
 		}
 	})
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
