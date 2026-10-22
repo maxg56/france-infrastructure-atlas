@@ -60,7 +60,8 @@ curl http://localhost:8000/api/v1/analytics/comptages             # dernier rés
   lues, nombre de lignes lues et produites). Un nouveau calcul remplace le
   précédent en une transaction.
 - **Droits :** le job se connecte avec le rôle `atlas_analytics`, qui ne lit
-  que les vues `published_*` et `communes` et n'écrit que dans `analytics` ;
+  que les vues `published_*`, `communes` et `departements_superficies` (code,
+  nom, région et superficie, sans contour) et n'écrit que dans `analytics` ;
   son mot de passe est `ATLAS_ANALYTICS_PASSWORD` (voir `.env.example`), posé
   par l'API à son démarrage.
 - **Reproduire :** `run.dataVersions` donne la version publiée de chaque
@@ -96,12 +97,24 @@ Analyses disponibles :
 | `qualite_imports` | Cartes de contrôle des imports de chaque source (volume importé, taux de rejet, taux de réparation) : limites à 3 sigma et leur incertitude, règles de dérive de type Western Electric, moyenne mobile, comparaison avec la règle des 50 % | Page « Qualité des données » (`?v=qualite`) |
 | `qualite_aberrations` | Valeurs aberrantes des attributs numériques (IQR, Isolation Forest en comparaison) | Page « Qualité des données » |
 | `qualite_completude` | Part des objets publiés qui renseignent chaque attribut, score de complétude par source | Page « Qualité des données » |
+| `typologie` | Groupe de chaque département selon son profil d'infrastructures (ACP, k-means, HDBSCAN en comparaison) | Couche « Typologie des départements » de la carte (filtre et fiche par groupe) |
 
 Les trois analyses de qualité se lancent l'une après l'autre
 (`… run --rm analytics qualite_imports`, etc.) ; leurs méthodes et le choix
 des seuils sont dans `analytics/qualite_*/methode.ipynb`. L'historique des
 imports n'est lu qu'à travers la vue `published_import_jobs` (imports réussis
 des Datasets validés, compteurs seulement).
+
+`typologie` range les départements en groupes de profils d'infrastructures
+voisins (ACP, k-means, HDBSCAN en comparaison) d'après sept variables :
+densités d'installations éoliennes et solaires, de gares, de grands sites
+industriels et de routes nationales, présence d'un port et d'un aéroport.
+Elle alimente la couche « Typologie des départements » de la carte (filtre et
+fiche par groupe). **Limites :** des comptages de sources ouvertes aux
+couvertures inégales ; départements seulement. Méthode et limites :
+`analytics/typologie/methode.ipynb`. Une analyse peut alimenter une couche de
+la carte : voir
+[`docs/adr/0003-couches-analytics.md`](docs/adr/0003-couches-analytics.md).
 
 ## Production
 
@@ -141,6 +154,18 @@ Icônes connues (jeu fermé, validé au chargement du catalogue) : `gare`,
 ils viennent de [Maki](https://github.com/mapbox/maki) (Mapbox, CC0 1.0) ou
 ont été dessinés pour l'atlas (CC0 1.0) : voir
 [`apps/frontend/src/map/icons/CREDITS.md`](apps/frontend/src/map/icons/CREDITS.md).
+
+### Couches d'analyse
+
+Une couche qui déclare `analytics` montre le dernier calcul d'une analyse du
+module `analytics/` : une ligne par territoire, dessinée avec son contour
+(`territory` : `region`, `departement` ou `commune`), ses colonnes servant
+d'attributs (filtres, fiche). Pour une typologie, `groups` désigne les
+colonnes du groupe ; le filtre de groupe et les couleurs (`colors`, dans
+l'ordre des groupes) suivent le calcul. Ces couches citent les Datasets lus
+(`datasets`), n'ont pas d'export de fichier et l'API vérifie au démarrage que
+leur table existe. Contrat complet :
+[`docs/adr/0003-couches-analytics.md`](docs/adr/0003-couches-analytics.md).
 
 ## Liens de vue
 
@@ -184,17 +209,17 @@ vérifié en CI).
 | Route                | Description                                     |
 |----------------------|-------------------------------------------------|
 | `GET /api/health`    | État de l'API et de la base (`503` si la base est injoignable) |
-| `GET /api/v1/layers` | Catalogue des Familles et Couches               |
+| `GET /api/v1/layers` | Catalogue des Familles et Couches ; une couche d'analyse porte son dernier calcul (`analytics.run`, `null` s'il n'existe pas) et, pour une typologie, ses groupes en valeurs de filtre et en couleurs |
 | `GET /api/v1/infrastructures/{id}` | Fiche d'une Infrastructure : attributs publics, Dataset (organisme, licence, URL source, date de mise à jour), rang dans sa région selon l'attribut de taille de sa couche |
 | `GET /api/v1/datasets` | Datasets dont la licence est validée : licence, URL, version publiée (date, nombre d'objets) et dernier import (`lastImport` : statut, dates, durée, compteurs, erreurs) |
-| `GET /api/v1/tiles/{layer}/{z}/{x}/{y}` | Tuile vectorielle (MVT) d'une couche, mêmes filtres que `/infrastructures` ; `204` si vide ; `ETag` lié à la version publiée des Datasets (revalidation `304`) |
+| `GET /api/v1/tiles/{layer}/{z}/{x}/{y}` | Tuile vectorielle (MVT) d'une couche, mêmes filtres que `/infrastructures` ; `204` si vide ; `ETag` lié à la version publiée des Datasets, ou au calcul pour une couche d'analyse (revalidation `304`) |
 | `GET /api/v1/regions` | Régions et départements métropolitains, avec leur emprise (`bbox`) |
 | `GET /api/v1/search?q=` | Recherche sans tenir compte de la casse ni des accents : lieux (`results` : régions, départements, communes, 10 au plus) et Infrastructures des couches du catalogue dont le nom contient `q` (`infrastructures` : 5 au plus, noms commençant par `q` d'abord) |
 | `GET /api/v1/stats/overview` | Indicateurs nationaux du dashboard : par couche publiée, nombre d'objets et somme de l'attribut de taille (puissance…), ventilés par sous-catégorie ; pour les couches linéaires, longueur géodésique (km, la partie de chaque tracé dans le territoire) et densité (km/km²). Chaque indicateur porte `value`, `unit`, `period` (ISO 8601 : date d'état des données, année ou intervalle `a/b`), `sources[]` et `limitations`. `series` : séries annuelles nationales publiées (parc installé, consommation), chacune avec `unit`, `period` (`première/dernière` année), `sources[]`, `limitations` et `points` (`period`, `value`, `breakdown`) |
 | `GET /api/v1/stats/regions` | Les mêmes indicateurs pour chaque région (`?region=` : une seule ; `404` si inconnue), avec ses séries publiées (`series`, vide s'il n'y en a pas) |
 | `GET /api/v1/stats/departements` | Les mêmes indicateurs pour chaque département (`?departement=`) |
-| `GET /api/v1/export` | Téléchargement des objets d'une couche : `format=csv` ou `geojson`, mêmes paramètres que `/infrastructures` (`layer`, `bbox`, territoire, `attr.*`, `q`). Chaque fichier mentionne l'attribution de la couche et la source et la licence de chaque objet (rappel des obligations ODbL le cas échéant). `403 export_forbidden` si la couche n'est pas exportable (`exportAllowed`), `413` au-delà de 50 000 objets |
+| `GET /api/v1/export` | Téléchargement des objets d'une couche : `format=csv` ou `geojson`, mêmes paramètres que `/infrastructures` (`layer`, `bbox`, territoire, `attr.*`, `q`). Chaque fichier mentionne l'attribution de la couche et la source et la licence de chaque objet (rappel des obligations ODbL le cas échéant). `403 export_forbidden` si la couche n'est pas exportable (`exportAllowed`) ou montre une analyse, `413` au-delà de 50 000 objets |
 | `GET /api/v1/analytics/{analyse}` | Dernier résultat d'une analyse du module `analytics/` : `analysis`, `run` (`version` de la méthode, `computedAt`, `durationMs`, `parameters`, `dataVersions` : version publiée de chaque Dataset lue, `inputRows`, `outputRows`) et `rows` (colonnes de la table `analytics.analytics_<analyse>` en camelCase). `404` si l'analyse est inconnue ou pas encore calculée |
-| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `q` (nom contenant le texte, sans casse ni accents), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
+| `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche (pour une couche d'analyse : ses territoires, identifiants `<couche>:<code>`), en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `q` (nom contenant le texte, sans casse ni accents), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

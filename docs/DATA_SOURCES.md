@@ -14,7 +14,7 @@ adaptateur ; le pipeline refuse de publier tout autre statut.
 | Millésime     | 2026, contours simplifiés à 100 m |
 | Contenu       | Régions, départements, communes et arrondissements municipaux (Paris, Lyon, Marseille), avec contours |
 | Périmètre     | 13 régions métropolitaines, 96 départements, ~35 000 communes ; outre-mer exclu (MVP) |
-| Usage         | Rattachement des Infrastructures (jointure spatiale, ou commune pour les sources localisées à la commune), filtres territoriaux, recherche de lieux, emprise des territoires |
+| Usage         | Rattachement des Infrastructures (jointure spatiale, ou commune pour les sources localisées à la commune), filtres territoriaux, recherche de lieux, emprise des territoires, contours et superficies des couches d'analyse (typologie des départements) |
 | Chargement    | `worker territoires` |
 
 Le centre d'une commune est son centroïde, ou un point de sa surface si le

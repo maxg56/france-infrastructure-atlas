@@ -56,7 +56,11 @@ statistique des imports (#28) lit l'historique des imports par la vue
 validés, colonnes de compteurs et de dates seulement (ni messages d'erreur,
 ni versions), sans aucun droit sur `import_jobs`, `datasets` ou
 `dataset_versions`. Les attributs numériques des Infrastructures sont déjà
-dans `published_infrastructures`. Les tables de
+dans `published_infrastructures`. Enfin, la vue
+`departements_superficies` (migration `00020`, analyse `typologie`) donne le
+code, le nom, la région et la superficie de chaque département, sans contour
+ni accès à la table `departements`. Une analyse qui s'affiche sur la carte le
+fait par une couche du catalogue : voir l'ADR 0003. Les tables de
 résultats créées par les migrations reçoivent d'office les droits de
 `atlas_analytics_rw` (privilèges par défaut du schéma).
 

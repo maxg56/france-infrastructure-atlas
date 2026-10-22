@@ -32,6 +32,13 @@ vulnérabilité, aucune donnée non publique.
   avec ses intervalles de prédiction. Un modèle qui ne fait pas nettement
   mieux que la **baseline** (dernière valeur reconduite) en backtest
   walk-forward ne produit pas de prévision.
+- **Couche d'analyse** — Couche du catalogue qui montre le dernier calcul
+  d'une Analyse plutôt que des Infrastructures : un Territoire par ligne,
+  dessiné avec son contour (famille « Analyses territoriales »). Elle cite les
+  Datasets lus mais n'a ni licence propre ni export de fichier (ADR 0003).
+- **Typologie** — Analyse qui range les départements en groupes de profils
+  d'infrastructures voisins ; chaque groupe a un libellé, une description et
+  ses départements les plus typiques.
 
 ## Décisions
 
