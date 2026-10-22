@@ -34,6 +34,7 @@ module-name = [
     "qualite_aberrations",
     "qualite_completude",
     "typologie",
+    "accessibilite",
 ]
 module-root = ""
 wheel-exclude = ["**/tests", "**/*.ipynb"]

@@ -30,7 +30,9 @@
 # Datasets que l'analyse lit (cités comme ses sources). Pour une typologie,
 # `groups` désigne les colonnes du groupe : les valeurs du filtre de groupe et
 # les couleurs (`colors`, dans l'ordre des groupes) sont celles du dernier
-# calcul. Voir docs/adr/0003-couches-analytics.md.
+# calcul. Une analyse dont les lignes ne sont pas des territoires déclare
+# `geometry` (colonne géométrique), `key` et `name` au lieu de `territory`.
+# `limitations` s'affiche avec la fiche. Voir docs/adr/0003-couches-analytics.md.
 families:
   - id: production
     label: Production énergétique
@@ -379,6 +381,53 @@ layers:
       - { attribute: port, label: Port de commerce }
       - { attribute: aeroport, label: Aéroport }
       - { attribute: silhouette, label: Adéquation au groupe (silhouette), kind: number }
+
+  - id: accessibilite-communes
+    family: analyses
+    label: Accessibilité des communes
+    geometryType: polygon
+    # ~35 000 contours : tuiles vectorielles, à partir de l'échelle
+    # départementale (au zoom 8, une tuile porte quelques centaines de communes ;
+    # au zoom 6, plusieurs milliers et près de 1 Mo).
+    renderMode: tiles
+    minZoom: 8
+    analytics:
+      analysis: accessibilite
+      territory: commune
+      name: nom
+      limitations: >-
+        Distances à vol d'oiseau depuis le centre de la commune jusqu'à l'équipement
+        publié le plus proche : ni temps de trajet, ni desserte, ni taille de l'équipement.
+    datasets: [sncf-gares, ourairports-aeroports, wikidata-ports]
+    exportAllowed: false
+    attribution: >-
+      Accessibilité : analyse de l'atlas d'après © SNCF Gares & Connexions (ODbL),
+      OurAirports (domaine public), Wikidata (CC0)
+    style:
+      # Viridis : lisible en vision des couleurs altérée, du plus faible au plus fort.
+      colorRamp:
+        attribute: score
+        kind: continuous
+        stops:
+          - { value: 0, color: "#440154" }
+          - { value: 25, color: "#3b528b" }
+          - { value: 50, color: "#21918c" }
+          - { value: 75, color: "#5ec962" }
+          - { value: 100, color: "#fde725" }
+    filters:
+      - { attribute: score, label: Score d'accessibilité (sur 100), kind: range }
+      - { attribute: distance_gare_km, label: Gare la plus proche, kind: range, unit: km }
+      - { attribute: distance_aeroport_km, label: Aéroport le plus proche, kind: range, unit: km }
+      - { attribute: distance_port_km, label: Port le plus proche, kind: range, unit: km }
+    attributes:
+      - { attribute: score, label: Score d'accessibilité (0 à 100), kind: number }
+      - { attribute: gare, label: Gare de voyageurs la plus proche }
+      - { attribute: distance_gare_km, label: Distance à la gare, kind: number, unit: km }
+      - { attribute: aeroport, label: Aéroport le plus proche }
+      - { attribute: distance_aeroport_km, label: Distance à l'aéroport, kind: number, unit: km }
+      - { attribute: port, label: Port de commerce le plus proche }
+      - { attribute: distance_port_km, label: Distance au port, kind: number, unit: km }
+      - { attribute: equipements, label: Équipements pris en compte, kind: number }
 
 # Séries statistiques du dashboard : valeurs annuelles publiées par une source,
 # par région ou pour la France entière. Une valeur absente n'est jamais

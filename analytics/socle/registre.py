@@ -12,6 +12,7 @@ ANALYSES = (
     "qualite_aberrations",
     "qualite_completude",
     "typologie",
+    "accessibilite",
 )
 
 
