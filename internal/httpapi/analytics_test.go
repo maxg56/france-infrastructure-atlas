@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -295,6 +296,61 @@ func TestAnalytics(t *testing.T) {
 		if res.StatusCode != http.StatusOK || len(body.Rows) != 1 ||
 			string(body.Rows[0]["borne80Basse"]) != "12345678901234567.25" || string(body.Rows[0]["serie"]) != `"parc"` {
 			t.Fatalf("got %d %s", res.StatusCode, mustJSON(t, body.Rows))
+		}
+	})
+
+	t.Run("the quality analyses are written by the module and served", func(t *testing.T) {
+		writeRun(t, analytics, "qualite_imports", "1", func(tx pgx.Tx, runID int64) error {
+			_, err := tx.Exec(t.Context(), `
+				INSERT INTO analytics.analytics_qualite_imports (run_id, dataset_id, indicateur, debut, job_id, valeur,
+					moyenne_mobile, centre, sigma, sigma_bas, sigma_haut, limite_basse, limite_haute,
+					points_reference, regles, regle_actuelle)
+				VALUES ($1, 'sncf-gares', 'volume', '2026-10-01T08:00:00Z', 2, 1200, 2400, 3000, 50, 40, 70, 2850, 3150, 6, '{1,mm}', true),
+				       ($1, 'sncf-gares', 'volume', '2026-09-01T08:00:00Z', 1, 3000, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, '{}', false)`,
+				runID)
+			return err
+		})
+		var imports analysisBody
+		if res := getJSON(t, srv.URL+"/api/v1/analytics/qualite_imports", &imports); res.StatusCode != http.StatusOK || len(imports.Rows) != 2 {
+			t.Fatalf("qualite_imports: got %d %s", res.StatusCode, mustJSON(t, imports.Rows))
+		}
+		// Sorted by date within a series; the rules are a JSON array.
+		first, last := imports.Rows[0], imports.Rows[1]
+		var rules [2][]string
+		for i, row := range imports.Rows {
+			if err := json.Unmarshal(row["regles"], &rules[i]); err != nil {
+				t.Fatalf("regles = %s: %v", row["regles"], err)
+			}
+		}
+		if string(first["jobId"]) != "1" || len(rules[0]) != 0 || rules[0] == nil || string(first["centre"]) != "null" ||
+			strings.Join(rules[1], ",") != "1,mm" || string(last["regleActuelle"]) != "true" ||
+			string(last["pointsReference"]) != "6" || string(last["sigmaHaut"]) != "70" {
+			t.Fatalf("qualite_imports rows = %s", mustJSON(t, imports.Rows))
+		}
+
+		writeRun(t, analytics, "qualite_aberrations", "1", func(tx pgx.Tx, runID int64) error {
+			_, err := tx.Exec(t.Context(), `
+				INSERT INTO analytics.analytics_qualite_aberrations (run_id, dataset_id, layer, subcategory, attribut,
+					infrastructure_id, nom, valeur, echelle, borne_basse, borne_haute, aberrant_iqr, score_if, aberrant_if, effectif)
+				VALUES ($1, 'odre-registre-production', 'production-installations', 'solaire', 'puissance_mw',
+					'odre-registre-production:X', 'Centrale X', 5000, 'log', 0.01, 300, true, 0.82, true, 120)`, runID)
+			return err
+		})
+		writeRun(t, analytics, "qualite_completude", "1", func(tx pgx.Tx, runID int64) error {
+			_, err := tx.Exec(t.Context(), `
+				INSERT INTO analytics.analytics_qualite_completude
+				VALUES ($1, 'sncf-gares', 'rail-gares', 'code_uic', 4, 3, 0.75, 0.875)`, runID)
+			return err
+		})
+		var aberrations, completude analysisBody
+		getJSON(t, srv.URL+"/api/v1/analytics/qualite_aberrations", &aberrations)
+		getJSON(t, srv.URL+"/api/v1/analytics/qualite_completude", &completude)
+		if len(aberrations.Rows) != 1 || string(aberrations.Rows[0]["aberrantIqr"]) != "true" ||
+			string(aberrations.Rows[0]["infrastructureId"]) != `"odre-registre-production:X"` {
+			t.Fatalf("qualite_aberrations rows = %s", mustJSON(t, aberrations.Rows))
+		}
+		if len(completude.Rows) != 1 || string(completude.Rows[0]["scoreSource"]) != "0.875" {
+			t.Fatalf("qualite_completude rows = %s", mustJSON(t, completude.Rows))
 		}
 	})
 
