@@ -239,10 +239,7 @@ func (s Service) aggregate(ctx context.Context, layer catalog.Layer, level Level
 	if level != Country {
 		territory = "coalesce(" + level.column() + ", '')"
 	}
-	sumAttr := ""
-	if sb := layer.Style.SizeBy; sb != nil {
-		sumAttr = sb.Attribute
-	}
+	sumAttr := layer.Style.SizeAttribute()
 	byKey := map[[2]string]*row{}
 	var order [][2]string
 	at := func(territory, sub string) *row {
@@ -379,11 +376,11 @@ func (d layerData) indicators(areaKm2 float64, keep func(row) bool) []Indicator 
 	count.Value, count.Breakdown = d.total(keep, func(r row) float64 { return r.count })
 	out := []Indicator{count}
 
-	if sb := l.Style.SizeBy; sb != nil {
+	if attr := l.Style.SizeAttribute(); attr != "" {
 		sum := base
-		sum.ID, sum.Label, sum.Limitations = l.ID+":"+sb.Attribute, sb.Attribute, limitations+sumLimitations
+		sum.ID, sum.Label, sum.Limitations = l.ID+":"+attr, attr, limitations+sumLimitations
 		for _, a := range l.Attributes {
-			if a.Attribute == sb.Attribute {
+			if a.Attribute == attr {
 				sum.Label, sum.Unit = a.Label, a.Unit
 			}
 		}

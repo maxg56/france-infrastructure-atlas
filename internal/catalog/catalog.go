@@ -148,11 +148,40 @@ type DisplayAttribute struct {
 
 // Style holds the data-driven parts of a layer's symbology.
 type Style struct {
-	// SizeBy scales point symbols with a numeric attribute (area ∝ value).
+	// SizeBy scales point symbols with a numeric attribute (area ∝ value),
+	// or by the value of an enum filter attribute.
 	SizeBy *SizeBy `json:"sizeBy,omitempty" yaml:"sizeBy"`
 	// ColorBy colours features by the value of an enum filter attribute;
 	// unlisted values use the family colour.
 	ColorBy *ColorBy `json:"colorBy,omitempty" yaml:"colorBy"`
+	// Icon draws the layer's points as this icon (one of Icons) on a disc;
+	// without it they are plain discs.
+	Icon string `json:"icon,omitempty" yaml:"icon"`
+	// IconBy gives an icon to values of an enum filter attribute; unlisted
+	// values use Icon.
+	IconBy *IconBy `json:"iconBy,omitempty" yaml:"iconBy"`
+}
+
+// SizeAttribute is the numeric attribute symbols are scaled by, if any. It
+// also ranks the detail sheet and gives the dashboard's sum; sizes by value
+// do neither.
+func (s Style) SizeAttribute() string {
+	if s.SizeBy == nil || len(s.SizeBy.Sizes) > 0 {
+		return ""
+	}
+	return s.SizeBy.Attribute
+}
+
+// IconBy maps values of an enum filter to icons, in legend order.
+type IconBy struct {
+	Attribute string      `json:"attribute" yaml:"attribute"`
+	Icons     []ValueIcon `json:"icons" yaml:"icons"`
+}
+
+// ValueIcon is the icon of one value.
+type ValueIcon struct {
+	Value string `json:"value" yaml:"value"`
+	Icon  string `json:"icon" yaml:"icon"`
 }
 
 // ColorBy maps values of an enum filter to colours, in legend order.
@@ -167,10 +196,19 @@ type ValueColor struct {
 	Color string `json:"color" yaml:"color"`
 }
 
-// SizeBy maps attribute values in [0, Max] to the symbol size range.
+// SizeBy maps numeric attribute values in [0, Max] to the symbol size
+// range, or, with Sizes, each value of an enum filter to a size.
 type SizeBy struct {
-	Attribute string  `json:"attribute" yaml:"attribute"`
-	Max       float64 `json:"max" yaml:"max"`
+	Attribute string      `json:"attribute" yaml:"attribute"`
+	Max       float64     `json:"max,omitempty" yaml:"max"`
+	Sizes     []ValueSize `json:"sizes,omitempty" yaml:"sizes"`
+}
+
+// ValueSize is the size of one value, as a share of the default symbol
+// size; unlisted values keep the default.
+type ValueSize struct {
+	Value string  `json:"value" yaml:"value"`
+	Scale float64 `json:"scale" yaml:"scale"`
 }
 
 // Filter returns the layer's filter on attribute, if declared.
@@ -364,12 +402,26 @@ func (c *Catalog) validate() error {
 				}
 			}
 		}
-		if s := l.Style.SizeBy; s != nil && (!attributeName.MatchString(s.Attribute) || s.Max <= 0) {
+		switch s := l.Style.SizeBy; {
+		case s == nil:
+		case len(s.Sizes) > 0:
+			f, ok := l.Filter(s.Attribute)
+			if !ok || f.Kind != FilterEnum || s.Max != 0 {
+				errs = append(errs, fmt.Errorf("layer %q: style.sizeBy sizes need an enum filter attribute and no max", l.ID))
+				break
+			}
+			for _, vs := range s.Sizes {
+				if !f.HasValue(vs.Value) || vs.Scale <= 0 || vs.Scale > 1 {
+					errs = append(errs, fmt.Errorf("layer %q: style.sizeBy: %q → %v is not a declared value with a scale in ]0, 1]", l.ID, vs.Value, vs.Scale))
+				}
+			}
+		case !attributeName.MatchString(s.Attribute) || s.Max <= 0:
 			errs = append(errs, fmt.Errorf("layer %q: style.sizeBy needs an attribute and a positive max", l.ID))
-		} else if s != nil && shown[s.Attribute] != DisplayNumber {
+		case shown[s.Attribute] != DisplayNumber:
 			// The sheet ranks by this attribute and labels the rank with its display label.
 			errs = append(errs, fmt.Errorf("layer %q: style.sizeBy attribute %q must be listed in attributes as a number", l.ID, s.Attribute))
 		}
+		errs = append(errs, l.validateIcons()...)
 		attributes := map[string]bool{}
 		for _, f := range l.Filters {
 			if !attributeName.MatchString(f.Attribute) {
@@ -426,6 +478,40 @@ func (c *Catalog) validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// validateIcons checks the layer's icons: known names, on a point layer, by
+// declared values of an enum filter.
+func (l Layer) validateIcons() []error {
+	st := l.Style
+	if st.Icon == "" && st.IconBy == nil {
+		return nil
+	}
+	var errs []error
+	if l.GeometryType != GeometryPoint {
+		errs = append(errs, fmt.Errorf("layer %q: icons are for point layers only", l.ID))
+	}
+	if st.Icon != "" && !KnownIcon(st.Icon) {
+		errs = append(errs, fmt.Errorf("layer %q: unknown style.icon %q (known: %v)", l.ID, st.Icon, Icons))
+	}
+	iconBy := st.IconBy
+	if iconBy == nil {
+		return errs
+	}
+	if st.Icon == "" {
+		// Unlisted values take the layer's icon.
+		errs = append(errs, fmt.Errorf("layer %q: style.iconBy needs a style.icon", l.ID))
+	}
+	f, ok := l.Filter(iconBy.Attribute)
+	if !ok || f.Kind != FilterEnum {
+		return append(errs, fmt.Errorf("layer %q: style.iconBy attribute %q must be an enum filter", l.ID, iconBy.Attribute))
+	}
+	for _, vi := range iconBy.Icons {
+		if !f.HasValue(vi.Value) || !KnownIcon(vi.Icon) {
+			errs = append(errs, fmt.Errorf("layer %q: style.iconBy: %q → %q is not a declared value with a known icon", l.ID, vi.Value, vi.Icon))
+		}
+	}
+	return errs
 }
 
 // Layer returns the layer with this id, if declared.

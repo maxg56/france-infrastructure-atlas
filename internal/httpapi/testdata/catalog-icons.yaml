@@ -1,0 +1,43 @@
+families:
+  - { id: production, label: Production énergétique, color: "#f5a524" }
+  - { id: ferroviaire, label: Réseau ferroviaire, color: "#a78bfa" }
+layers:
+  - id: production-installations
+    family: production
+    label: Installations de production
+    geometryType: point
+    renderMode: features
+    filters:
+      - attribute: subcategory
+        label: Filière
+        kind: enum
+        values:
+          - { value: nucleaire, label: Nucléaire }
+          - { value: eolien, label: Éolien }
+          - { value: geothermie, label: Géothermie }
+    style:
+      icon: centrale
+      iconBy:
+        attribute: subcategory
+        icons:
+          - { value: nucleaire, icon: nucleaire }
+          - { value: eolien, icon: eolien }
+  - id: rail-gares
+    family: ferroviaire
+    label: Gares de voyageurs
+    geometryType: point
+    renderMode: features
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: gare-nationale, label: Nationale (A) }
+          - { value: gare-locale, label: Locale (C) }
+    style:
+      icon: gare
+      sizeBy:
+        attribute: subcategory
+        sizes:
+          - { value: gare-nationale, scale: 1 }
+          - { value: gare-locale, scale: 0.55 }

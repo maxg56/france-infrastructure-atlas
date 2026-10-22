@@ -1,0 +1,16 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: point
+    renderMode: features
+    filters:
+      - { attribute: puissance_mw, label: Puissance, kind: range }
+    style:
+      icon: centrale
+      iconBy:
+        attribute: puissance_mw
+        icons:
+          - { value: "900", icon: nucleaire }

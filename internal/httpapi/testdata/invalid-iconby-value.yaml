@@ -1,0 +1,20 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: point
+    renderMode: features
+    filters:
+      - attribute: subcategory
+        label: Filière
+        kind: enum
+        values:
+          - { value: nucleaire, label: Nucléaire }
+    style:
+      icon: centrale
+      iconBy:
+        attribute: subcategory
+        icons:
+          - { value: solaire, icon: solaire }

@@ -131,10 +131,8 @@ func (d Deps) infrastructure(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	// Rank within the région by the layer's size attribute (e.g. power), when it declares one.
 	rankBy := func(layerID string) string {
-		if layer, ok := d.Catalog.Layer(layerID); ok && layer.Style.SizeBy != nil {
-			return layer.Style.SizeBy.Attribute
-		}
-		return ""
+		layer, _ := d.Catalog.Layer(layerID)
+		return layer.Style.SizeAttribute()
 	}
 	detail, err := geo.Store{Pool: d.DB}.Get(r.Context(), id, rankBy)
 	if err == nil {

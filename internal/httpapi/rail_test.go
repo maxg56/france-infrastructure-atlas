@@ -170,6 +170,28 @@ func TestRail(t *testing.T) {
 		}
 	})
 
+	t.Run("stations sized by category are neither ranked nor summed", func(t *testing.T) {
+		fc, _ := listInfrastructures(t, srv, url.Values{"layer": {"rail-gares"}})
+		if len(fc.Features) == 0 {
+			t.Fatal("no station")
+		}
+		var d detail
+		if res := getJSON(t, srv.URL+"/api/v1/infrastructures/"+url.PathEscape(fc.Features[0].ID), &d); res.StatusCode != http.StatusOK || d.Context != nil {
+			t.Fatalf("got %d, context = %+v; want 200 without rank", res.StatusCode, d.Context)
+		}
+		var body struct {
+			Indicators []indicator `json:"indicators"`
+		}
+		getJSON(t, srv.URL+"/api/v1/stats/overview", &body)
+		ind := byID(body.Indicators)
+		if _, ok := ind["rail-gares:count"]; !ok {
+			t.Fatalf("indicators = %+v, want the station count", body.Indicators)
+		}
+		if sum, ok := ind["rail-gares:subcategory"]; ok {
+			t.Fatalf("sum by category = %+v, want none", sum)
+		}
+	})
+
 	x, y := tileAt(4.85, 45.75, 8)
 
 	t.Run("a tile over the network holds its sections with their filterable attributes", func(t *testing.T) {

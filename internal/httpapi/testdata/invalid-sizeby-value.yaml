@@ -1,0 +1,19 @@
+families:
+  - { id: f, label: F, color: "#000000" }
+layers:
+  - id: a
+    family: f
+    label: A
+    geometryType: point
+    renderMode: features
+    filters:
+      - attribute: subcategory
+        label: Catégorie
+        kind: enum
+        values:
+          - { value: gare-nationale, label: Nationale }
+    style:
+      sizeBy:
+        attribute: subcategory
+        sizes:
+          - { value: gare-locale, scale: 0.55 }

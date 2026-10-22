@@ -98,8 +98,8 @@ func tileColumns(layer catalog.Layer) []geo.TileColumn {
 			cols = append(cols, geo.TileColumn{Name: name, Kind: kind})
 		}
 	}
-	if s := layer.Style.SizeBy; s != nil {
-		add(s.Attribute, geo.NumberColumn)
+	if attr := layer.Style.SizeAttribute(); attr != "" {
+		add(attr, geo.NumberColumn)
 	}
 	for _, f := range layer.Filters {
 		switch f.Kind {

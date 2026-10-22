@@ -108,6 +108,29 @@ func TestAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("icons and sizes by value are served as declared", func(t *testing.T) {
+		srv := newServer(t, db, "testdata/catalog-icons.yaml")
+		var body map[string]any
+		getJSON(t, srv.URL+"/api/v1/layers", &body)
+		styles := map[string]string{}
+		for _, l := range body["layers"].([]any) {
+			layer := l.(map[string]any)
+			style, _ := json.Marshal(layer["style"])
+			styles[layer["id"].(string)] = string(style)
+		}
+		want := map[string]string{
+			"production-installations": `{"icon":"centrale","iconBy":{"attribute":"subcategory","icons":[` +
+				`{"icon":"nucleaire","value":"nucleaire"},{"icon":"eolien","value":"eolien"}]}}`,
+			"rail-gares": `{"icon":"gare","sizeBy":{"attribute":"subcategory","sizes":[` +
+				`{"scale":1,"value":"gare-nationale"},{"scale":0.55,"value":"gare-locale"}]}}`,
+		}
+		for id, style := range want {
+			if styles[id] != style {
+				t.Errorf("%s: style = %s, want %s", id, styles[id], style)
+			}
+		}
+	})
+
 	t.Run("unknown routes return the uniform error format", func(t *testing.T) {
 		srv := newServer(t, db, "testdata/empty-catalog.yaml")
 		var body errorBody
@@ -173,6 +196,12 @@ func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 		"unknown YAML key":          "testdata/invalid-unknown-key.yaml",
 		"reserved attribute":        "testdata/invalid-reserved.yaml",
 		"enum value with separator": "testdata/invalid-enum-value.yaml",
+		"unknown icon":              "testdata/invalid-icon-unknown.yaml",
+		"icon on a line layer":      "testdata/invalid-icon-line.yaml",
+		"iconBy not an enum filter": "testdata/invalid-iconby-attribute.yaml",
+		"iconBy undeclared value":   "testdata/invalid-iconby-value.yaml",
+		"iconBy without icon":       "testdata/invalid-iconby-without-icon.yaml",
+		"sizes undeclared value":    "testdata/invalid-sizeby-value.yaml",
 	}
 	for name, path := range cases {
 		t.Run(name, func(t *testing.T) {

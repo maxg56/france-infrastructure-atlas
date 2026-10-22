@@ -8,8 +8,15 @@
 # Attributs : lignes de la fiche détaillée, dans l'ordre (kind : text, number, date).
 # geometryPrecision : pas de la grille (degrés) à laquelle les positions sont
 # généralisées à l'import (0.01 ≈ 1 km).
-# Style : `sizeBy` dimensionne les symboles, sert au rang de la fiche et donne
-# l'indicateur de somme du dashboard (avec le nombre d'objets).
+# Style : `sizeBy` dimensionne les symboles ; sur un attribut numérique (`max`),
+# il sert aussi au rang de la fiche et donne l'indicateur de somme du dashboard
+# (avec le nombre d'objets) ; sur un filtre énuméré (`sizes`), il donne une
+# taille par valeur (part de la taille par défaut, dans ]0, 1]).
+# `icon` dessine les points d'une couche ponctuelle avec une icône dans une
+# pastille à la couleur de la Famille ; `iconBy` donne une icône par valeur d'un
+# filtre énuméré (les autres valeurs gardent `icon`). Sans icône : un disque.
+# Icônes connues : gare, aeroport, port, usine, centrale, nucleaire, hydraulique,
+# eolien, solaire, thermique, bioenergies, stockage, terminal-methanier, autre.
 # Stats : unité du comptage (`countUnit`) et limites affichées au dashboard.
 families:
   - id: production
@@ -57,6 +64,18 @@ layers:
       # Surface du symbole proportionnelle à la puissance (centrales Wikidata
       # entières jusqu'à ~5 500 MW, unités ODRE jusqu'à ~1 700 MW).
       sizeBy: { attribute: puissance_mw, max: 5500 }
+      icon: centrale
+      iconBy:
+        attribute: subcategory
+        icons:
+          - { value: nucleaire, icon: nucleaire }
+          - { value: hydraulique, icon: hydraulique }
+          - { value: eolien, icon: eolien }
+          - { value: solaire, icon: solaire }
+          - { value: bioenergies, icon: bioenergies }
+          - { value: thermique, icon: thermique }
+          - { value: stockage, icon: stockage }
+          - { value: autre, icon: autre }
     filters:
       - attribute: subcategory
         label: Filière
@@ -150,6 +169,15 @@ layers:
       limitations: Gares de voyageurs SNCF (catégories A, B, C) ; les haltes d'autres exploitants sont absentes.
     exportAllowed: true
     attribution: "Gares : © SNCF Gares & Connexions — ODbL"
+    style:
+      icon: gare
+      # Une gare nationale est plus grande qu'une gare régionale ou locale.
+      sizeBy:
+        attribute: subcategory
+        sizes:
+          - { value: gare-nationale, scale: 1 }
+          - { value: gare-regionale, scale: 0.75 }
+          - { value: gare-locale, scale: 0.55 }
     filters:
       - attribute: subcategory
         label: Catégorie
@@ -212,6 +240,8 @@ layers:
     attribution: "Sites industriels : © Ministère de la Transition écologique, Géorisques — Licence Ouverte"
     # Documentaire : position généralisée à ~1 km dès l'import.
     geometryPrecision: 0.01
+    style:
+      icon: usine
     stats:
       countUnit: établissements
       limitations: >-
@@ -241,6 +271,12 @@ layers:
     datasets: [wikidata-ports]
     exportAllowed: true
     attribution: "Ports : Wikidata (CC0)"
+    style:
+      icon: port
+      iconBy:
+        attribute: subcategory
+        icons:
+          - { value: terminal-methanier, icon: terminal-methanier }
     stats:
       countUnit: ports
       limitations: >-
@@ -267,6 +303,8 @@ layers:
     datasets: [ourairports-aeroports]
     exportAllowed: true
     attribution: "Aéroports : OurAirports (domaine public)"
+    style:
+      icon: aeroport
     stats:
       countUnit: aéroports
       limitations: Aéroports avec vols réguliers ; aérodromes, héliports et bases militaires exclus.
