@@ -21,7 +21,8 @@ l'API, et la garantie qu'une analyse ne modifie jamais les données publiées.
 - Il se connecte avec le rôle `atlas_analytics`, membre de deux rôles groupes
   créés par la migration `00008_analytics.sql` :
   - `atlas_analytics_ro` : `SELECT` sur les vues `published_infrastructures`,
-    `published_series_points` et sur `communes`, rien d'autre ;
+    `published_series_points`, `published_import_jobs` et sur `communes`,
+    rien d'autre ;
   - `atlas_analytics_rw` : écriture dans le schéma `analytics`, rien d'autre
     (ni `CREATE`, ni droit sur `public`).
 
@@ -49,7 +50,13 @@ l'API, et la garantie qu'une analyse ne modifie jamais les données publiées.
 | API | `GET /api/v1/analytics/<nom>` : `{ analysis, run: { version, computedAt, durationMs, parameters, dataVersions, inputRows, outputRows }, rows: [...] }` ; colonnes en camelCase (`borne_basse` → `borneBasse`), `run_id` omis, lignes triées dans l'ordre des colonnes de la table ; `404 not_found` si l'analyse est inconnue ou pas encore calculée |
 
 Une nouvelle vue `published_*` utile à une analyse est ouverte au module par
-sa propre migration (`GRANT SELECT … TO atlas_analytics_ro`). Les tables de
+sa propre migration (`GRANT SELECT … TO atlas_analytics_ro`). Ainsi, le contrôle
+statistique des imports (#28) lit l'historique des imports par la vue
+`published_import_jobs` (migration `00016`) : imports réussis des Datasets
+validés, colonnes de compteurs et de dates seulement (ni messages d'erreur,
+ni versions), sans aucun droit sur `import_jobs`, `datasets` ou
+`dataset_versions`. Les attributs numériques des Infrastructures sont déjà
+dans `published_infrastructures`. Les tables de
 résultats créées par les migrations reçoivent d'office les droits de
 `atlas_analytics_rw` (privilèges par défaut du schéma).
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -102,6 +103,7 @@ func TestAnalytics(t *testing.T) {
 		for _, q := range []string{
 			"SELECT count(*) FROM published_infrastructures",
 			"SELECT count(*) FROM published_series_points",
+			"SELECT count(*) FROM published_import_jobs",
 			"SELECT count(*) FROM communes",
 		} {
 			var n, want int
@@ -113,6 +115,49 @@ func TestAnalytics(t *testing.T) {
 			}
 			if n == 0 || n != want {
 				t.Fatalf("%s = %d, want %d (> 0)", q, n, want)
+			}
+		}
+	})
+
+	t.Run("published_import_jobs only has the counters of the succeeded imports of approved datasets", func(t *testing.T) {
+		// A failed import of an approved dataset, a succeeded one of a dataset
+		// whose licence is not validated: neither is visible.
+		if _, err := db.Pool.Exec(t.Context(), `
+			INSERT INTO datasets (id, name, publisher, license, license_url, source_url, validation_status)
+			VALUES ('source-en-attente', 'x', 'x', 'x', 'x', 'x', 'pending');
+			INSERT INTO import_jobs (dataset_id, status, finished_at, imported, errors) VALUES
+				('odre-registre-production', 'failed', now(), 0, '["baisse de volume de 75 %"]'),
+				('source-en-attente', 'succeeded', now(), 10, '[]')`); err != nil {
+			t.Fatal(err)
+		}
+		rows, _ := analytics.Query(t.Context(), `SELECT * FROM published_import_jobs ORDER BY id`)
+		type job struct {
+			ID         int64
+			DatasetID  string
+			StartedAt  time.Time
+			FinishedAt *time.Time
+			Imported   int
+			Rejected   int
+			Repaired   int
+			Skipped    int
+		}
+		// RowToStructByPos fails on any column beyond these: no error messages.
+		jobs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[job])
+		if err != nil {
+			t.Fatalf("read published_import_jobs: %v", err)
+		}
+		var want []int64
+		rows, _ = db.Pool.Query(t.Context(), `
+			SELECT id FROM import_jobs WHERE status = 'succeeded' AND dataset_id <> 'source-en-attente' ORDER BY id`)
+		if want, err = pgx.CollectRows(rows, pgx.RowTo[int64]); err != nil || len(want) == 0 {
+			t.Fatalf("succeeded jobs = %v (%v)", want, err)
+		}
+		if len(jobs) != len(want) {
+			t.Fatalf("published_import_jobs = %+v, want jobs %v", jobs, want)
+		}
+		for i, j := range jobs {
+			if j.ID != want[i] || j.DatasetID == "source-en-attente" || j.FinishedAt == nil || j.Imported == 0 {
+				t.Fatalf("published_import_jobs[%d] = %+v, want job %d", i, j, want[i])
 			}
 		}
 	})
@@ -176,7 +221,7 @@ func TestAnalytics(t *testing.T) {
 			WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p', 'f')
 			  AND has_table_privilege(r.role, c.oid, p.priv)
 			  AND NOT (p.priv = 'SELECT' AND c.relname IN ('published_infrastructures', 'published_series_points',
-			           'communes', 'spatial_ref_sys', 'geometry_columns', 'geography_columns'))
+			           'published_import_jobs', 'communes', 'spatial_ref_sys', 'geometry_columns', 'geography_columns'))
 			ORDER BY 1`)
 		granted, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil || len(granted) != 0 {
