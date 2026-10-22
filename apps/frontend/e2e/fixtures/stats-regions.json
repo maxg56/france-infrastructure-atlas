@@ -301,15 +301,234 @@
      "points": [
       {
        "period": "2008",
-       "value": 98000
+       "value": 98000,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 72000
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 24000
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 2000
+        }
+       ]
       },
       {
        "period": "2016",
-       "value": 101000
+       "value": 101000,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 73000
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 25200
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 2800
+        }
+       ]
+      },
+      {
+       "period": "2017",
+       "value": 101050,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 72200
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 25800
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 3050
+        }
+       ]
+      },
+      {
+       "period": "2018",
+       "value": 101100,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 73500
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 24300
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 3300
+        }
+       ]
+      },
+      {
+       "period": "2019",
+       "value": 101850,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 72700
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 25600
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 3550
+        }
+       ]
+      },
+      {
+       "period": "2020",
+       "value": 102700,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 73900
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 25000
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 3800
+        }
+       ]
+      },
+      {
+       "period": "2021",
+       "value": 102450,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 72400
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 26000
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 4050
+        }
+       ]
+      },
+      {
+       "period": "2022",
+       "value": 102200,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 73200
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 24700
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 4300
+        }
+       ]
+      },
+      {
+       "period": "2023",
+       "value": 102650,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 72600
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 25500
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 4550
+        }
+       ]
+      },
+      {
+       "period": "2024",
+       "value": 103000,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 73700
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 24500
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 4800
+        }
+       ]
       },
       {
        "period": "2025",
-       "value": 107200
+       "value": 107200,
+       "breakdown": [
+        {
+         "key": "nucleaire",
+         "label": "Nucléaire",
+         "value": 78000
+        },
+        {
+         "key": "hydraulique",
+         "label": "Hydraulique",
+         "value": 24500
+        },
+        {
+         "key": "solaire",
+         "label": "Solaire",
+         "value": 4700
+        }
+       ]
       }
      ]
     }

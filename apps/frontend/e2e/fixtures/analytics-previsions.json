@@ -1,0 +1,282 @@
+{
+ "analysis": "previsions",
+ "run": {
+  "version": "1",
+  "computedAt": "2026-10-22T09:12:12.051339Z",
+  "durationMs": 8667,
+  "parameters": {
+   "horizon": 3,
+   "gain_minimal": 0.1,
+   "plis_minimum": 3
+  },
+  "dataVersions": {
+   "odre-parc-national": 4,
+   "odre-production-regionale": 1
+  },
+  "inputRows": 556,
+  "outputRows": 5
+ },
+ "rows": [
+  {
+   "serie": "parc-installe",
+   "territoire": "",
+   "cle": "",
+   "points": 3,
+   "premiereAnnee": 2023,
+   "derniereAnnee": 2025,
+   "statut": "donnees_insuffisantes",
+   "modele": null,
+   "plis": 0,
+   "mae": null,
+   "rmse": null,
+   "mape": null,
+   "maeBaseline": null,
+   "modeles": [],
+   "projection": []
+  },
+  {
+   "serie": "production-electrique",
+   "territoire": "84",
+   "cle": "",
+   "points": 11,
+   "premiereAnnee": 2008,
+   "derniereAnnee": 2025,
+   "statut": "prevision",
+   "modele": "lineaire",
+   "plis": 8,
+   "mae": 812.4,
+   "rmse": 1103.9,
+   "mape": 0.0079,
+   "maeBaseline": 1350.25,
+   "modeles": [
+    {
+     "modele": "naif",
+     "mae": 1350.25,
+     "rmse": 1712.6,
+     "mape": 0.0131,
+     "couverture80": 0.75,
+     "couverture95": 0.875
+    },
+    {
+     "modele": "lineaire",
+     "mae": 812.4,
+     "rmse": 1103.9,
+     "mape": 0.0079,
+     "couverture80": 0.75,
+     "couverture95": 1.0
+    },
+    {
+     "modele": "polynome2",
+     "mae": 905.1,
+     "rmse": 1180.2,
+     "mape": 0.0088,
+     "couverture80": 0.625,
+     "couverture95": 0.875
+    }
+   ],
+   "projection": [
+    {
+     "annee": 2026,
+     "valeur": 107620,
+     "bas80": 106120.0,
+     "haut80": 109120.0,
+     "bas95": 105320.0,
+     "haut95": 109920.0
+    },
+    {
+     "annee": 2027,
+     "valeur": 108040,
+     "bas80": 105918.68,
+     "haut80": 110161.32,
+     "bas95": 104787.31,
+     "haut95": 111292.69
+    },
+    {
+     "annee": 2028,
+     "valeur": 108460,
+     "bas80": 105861.92,
+     "haut80": 111058.08,
+     "bas95": 104476.28,
+     "haut95": 112443.72
+    }
+   ]
+  },
+  {
+   "serie": "production-electrique",
+   "territoire": "84",
+   "cle": "hydraulique",
+   "points": 11,
+   "premiereAnnee": 2008,
+   "derniereAnnee": 2025,
+   "statut": "repli_baseline",
+   "modele": "naif",
+   "plis": 8,
+   "mae": 612.5,
+   "rmse": 701.3,
+   "mape": 0.0245,
+   "maeBaseline": 612.5,
+   "modeles": [
+    {
+     "modele": "naif",
+     "mae": 612.5,
+     "rmse": 701.3,
+     "mape": 0.0245,
+     "couverture80": 0.75,
+     "couverture95": 1.0
+    },
+    {
+     "modele": "lineaire",
+     "mae": 590.2,
+     "rmse": 688.0,
+     "mape": 0.0236,
+     "couverture80": 0.625,
+     "couverture95": 0.875
+    }
+   ],
+   "projection": [
+    {
+     "annee": 2026,
+     "valeur": 24500,
+     "bas80": 23700.0,
+     "haut80": 25300.0,
+     "bas95": 23250.0,
+     "haut95": 25750.0
+    },
+    {
+     "annee": 2027,
+     "valeur": 24500,
+     "bas80": 23368.63,
+     "haut80": 25631.37,
+     "bas95": 22732.23,
+     "haut95": 26267.77
+    },
+    {
+     "annee": 2028,
+     "valeur": 24500,
+     "bas80": 23114.36,
+     "haut80": 25885.64,
+     "bas95": 22334.94,
+     "haut95": 26665.06
+    }
+   ]
+  },
+  {
+   "serie": "production-electrique",
+   "territoire": "84",
+   "cle": "nucleaire",
+   "points": 11,
+   "premiereAnnee": 2008,
+   "derniereAnnee": 2024,
+   "statut": "prevision",
+   "modele": "lineaire",
+   "plis": 8,
+   "mae": 500.0,
+   "rmse": 600.0,
+   "mape": 0.007,
+   "maeBaseline": 800.0,
+   "modeles": [
+    {
+     "modele": "naif",
+     "mae": 800.0,
+     "rmse": 900.0,
+     "mape": 0.011,
+     "couverture80": 0.75,
+     "couverture95": 0.875
+    },
+    {
+     "modele": "lineaire",
+     "mae": 500.0,
+     "rmse": 600.0,
+     "mape": 0.007,
+     "couverture80": 0.75,
+     "couverture95": 1.0
+    }
+   ],
+   "projection": [
+    {
+     "annee": 2025,
+     "valeur": 73100,
+     "bas80": 72400.0,
+     "haut80": 73800.0,
+     "bas95": 72000.0,
+     "haut95": 74200.0
+    },
+    {
+     "annee": 2026,
+     "valeur": 73200,
+     "bas80": 72210.05,
+     "haut80": 74189.95,
+     "bas95": 71644.37,
+     "haut95": 74755.63
+    },
+    {
+     "annee": 2027,
+     "valeur": 73300,
+     "bas80": 72087.56,
+     "haut80": 74512.44,
+     "bas95": 71394.74,
+     "haut95": 75205.26
+    }
+   ]
+  },
+  {
+   "serie": "production-electrique",
+   "territoire": "84",
+   "cle": "solaire",
+   "points": 11,
+   "premiereAnnee": 2008,
+   "derniereAnnee": 2025,
+   "statut": "prevision",
+   "modele": "lineaire",
+   "plis": 8,
+   "mae": 118.75,
+   "rmse": 160.2,
+   "mape": 0.0349,
+   "maeBaseline": 296.88,
+   "modeles": [
+    {
+     "modele": "naif",
+     "mae": 296.88,
+     "rmse": 340.1,
+     "mape": 0.0874,
+     "couverture80": 0.5,
+     "couverture95": 0.875
+    },
+    {
+     "modele": "lineaire",
+     "mae": 118.75,
+     "rmse": 160.2,
+     "mape": 0.0349,
+     "couverture80": 0.875,
+     "couverture95": 1.0
+    }
+   ],
+   "projection": [
+    {
+     "annee": 2026,
+     "valeur": 4960,
+     "bas80": 4780.0,
+     "haut80": 5140.0,
+     "bas95": 4680.0,
+     "haut95": 5240.0
+    },
+    {
+     "annee": 2027,
+     "valeur": 5220,
+     "bas80": 4965.44,
+     "haut80": 5474.56,
+     "bas95": 4824.02,
+     "haut95": 5615.98
+    },
+    {
+     "annee": 2028,
+     "valeur": 5480,
+     "bas80": 5168.23,
+     "haut80": 5791.77,
+     "bas95": 4995.03,
+     "haut95": 5964.97
+    }
+   ]
+  }
+ ]
+}

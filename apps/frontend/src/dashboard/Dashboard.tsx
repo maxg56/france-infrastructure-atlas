@@ -1,10 +1,22 @@
 import { useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ApiError, fetchStatsDepartements, fetchStatsOverview, fetchStatsRegions } from '../api/client'
+import { fetchAnalysis, type AnalysisResult } from '../api/analysis'
 import type { Catalog, Indicator, Series, StatsTerritory } from '../api/types'
 import type { ViewState } from '../state/viewState'
-import { useApi } from '../api/useApi'
-import { formatIndicatorValue, formatPeriod, withGaps } from './format'
+import { useApi, type ApiState } from '../api/useApi'
+import { formatIndicatorValue, formatPeriod } from './format'
+import {
+  FORECAST_ANALYSIS,
+  chartRows,
+  componentPoints,
+  components,
+  findForecast,
+  formatShare,
+  isCurrent,
+  modelLabel,
+  type ForecastRow,
+} from './forecast'
 import { slug, summaryPdf, type Summary } from './summaryPdf'
 import { download } from '../export/captureMap'
 
@@ -82,6 +94,7 @@ export function Dashboard({ catalog, level, codes, onChange, onShowOnMap }: Prop
             series={single ? single.series : overview.data.series}
             families={families}
             territory={single ? single.nom : 'la France'}
+            territoryCode={single ? single.code : ''}
           />
         </>
       )}
@@ -387,16 +400,29 @@ function ChartFigure({
   )
 }
 
-/** Historical series of the territory, as published (nothing interpolated). */
+type Forecasts = ApiState<AnalysisResult<ForecastRow> | null>
+
+/** The forecasts, or null while the analysis has never been computed (404). */
+const loadForecasts = (signal: AbortSignal) =>
+  fetchAnalysis<ForecastRow>(FORECAST_ANALYSIS, signal).catch((err: unknown) => {
+    if (err instanceof ApiError && err.status === 404) return null
+    throw err
+  })
+
+/** Historical series of the territory, as published (nothing interpolated), and their forecasts. */
 function SeriesSection({
   series,
   families,
   territory,
+  territoryCode,
 }: {
   series: Series[]
   families: Catalog['families']
   territory: string
+  /** '' for France. */
+  territoryCode: string
 }) {
+  const forecasts = useApi(loadForecasts)
   return (
     <section aria-labelledby="stats-series" className="mb-8">
       <h3 id="stats-series" className="mb-3 text-sm font-semibold tracking-wide text-slate-300 uppercase">
@@ -405,40 +431,201 @@ function SeriesSection({
       {series.length === 0 ? (
         <p className="text-sm text-slate-400">Aucune série historique publiée pour {territory}.</p>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {series.map((s) => (
-            <SeriesChart key={s.id} series={s} color={families.find((f) => f.id === s.family)?.color ?? '#94a3b8'} />
-          ))}
-        </div>
+        <>
+          <p className="mb-3 text-xs text-slate-400">
+            Prévisions indicatives : séries annuelles courtes (le nombre d'années d'apprentissage est indiqué sous
+            chaque courbe) et modèles simples (tendance linéaire ou quadratique, lissage de Holt, ARIMA). Une projection
+            prolonge le passé ; elle ignore les décisions et ruptures à venir. Le backtest ne mesure que l'erreur à un
+            an : au-delà, l'incertitude est plus grande que ne le suggèrent les bandes.
+          </p>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {series.map((s) => (
+              <SeriesChart
+                key={s.id}
+                series={s}
+                color={families.find((f) => f.id === s.family)?.color ?? '#94a3b8'}
+                territory={territoryCode}
+                forecasts={forecasts}
+              />
+            ))}
+          </div>
+        </>
       )}
     </section>
   )
 }
 
-function SeriesChart({ series: s, color }: { series: Series; color: string }) {
-  const format = (v: unknown) => `${formatIndicatorValue(Number(v))} ${s.unit}`
+function SeriesChart({
+  series: s,
+  color,
+  territory,
+  forecasts,
+}: {
+  series: Series
+  color: string
+  territory: string
+  forecasts: Forecasts
+}) {
+  const parts = components(s)
+  const [chosen, setChosen] = useState('')
+  // A filière the territory does not publish falls back to the total.
+  const key = parts.some((p) => p.key === chosen) ? chosen : ''
+  const label = key === '' ? s.label : `${s.label} — ${parts.find((p) => p.key === key)?.label ?? key}`
+  const points = componentPoints(s, key)
+  const forecast = forecasts.status === 'ready' && forecasts.data ? findForecast(forecasts.data.rows, s.id, territory, key) : undefined
+  const rows = chartRows(points, forecast)
+  const projected = rows.some((r) => r.forecast !== undefined)
+  const format = (v: unknown) =>
+    Array.isArray(v)
+      ? `${formatIndicatorValue(Number(v[0]))} – ${formatIndicatorValue(Number(v[1]))} ${s.unit}`
+      : `${formatIndicatorValue(Number(v))} ${s.unit}`
   return (
     <figure aria-label={`Évolution — ${s.label}`} className="rounded border border-slate-800 bg-slate-900 p-3">
-      <figcaption className="mb-2 text-sm text-slate-300">
-        {s.label} <span className="text-xs text-slate-500">({s.unit} · {formatPeriod(s.period)})</span>
+      <figcaption className="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
+        <span className="mr-auto">
+          {s.label} <span className="text-xs text-slate-500">({s.unit} · {formatPeriod(s.period)})</span>
+        </span>
+        {parts.length > 0 && (
+          <select aria-label={`Filière — ${s.label}`} className={control} value={key} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">Total</option>
+            {parts.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        )}
       </figcaption>
       <div style={{ height: 220 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={withGaps(s.points)} margin={{ left: 8, right: 16, top: 8 }}>
+          <ComposedChart data={rows} margin={{ left: 8, right: 16, top: 8 }}>
             <CartesianGrid stroke="#1e293b" vertical={false} />
             <XAxis dataKey="period" tick={axis} />
             <YAxis tick={axis} width={64} tickFormatter={(v: number) => formatIndicatorValue(v)} />
             <Tooltip formatter={format} contentStyle={tooltipStyle} />
+            {projected && (
+              <Area dataKey="band95" name="Intervalle à 95 %" stroke="none" fill={color} fillOpacity={0.12} isAnimationActive={false} />
+            )}
+            {projected && (
+              <Area dataKey="band80" name="Intervalle à 80 %" stroke="none" fill={color} fillOpacity={0.25} isAnimationActive={false} />
+            )}
             {/* Years without a value are gaps, never joined. */}
-            <Line dataKey="value" name={s.label} stroke={color} strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
-          </LineChart>
+            <Line dataKey="value" name={label} stroke={color} strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
+            {projected && (
+              <Line
+                dataKey="forecast"
+                name="Prévision"
+                stroke={color}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <ForecastNote forecasts={forecasts} forecast={forecast} points={points} unit={s.unit} />
       <div className="mt-2 flex flex-col gap-1">
         <SourceList sources={s.sources} />
         <p className="text-xs text-slate-500">{s.limitations}</p>
       </div>
     </figure>
+  )
+}
+
+/** What the projection rests on: model, training points and backtest, or why there is none. */
+function ForecastNote({
+  forecasts,
+  forecast: f,
+  points,
+  unit,
+}: {
+  forecasts: Forecasts
+  forecast: ForecastRow | undefined
+  points: { period: string }[]
+  unit: string
+}) {
+  const value = (v: number | null) => (v === null ? '—' : `${formatIndicatorValue(v)} ${unit}`)
+  let text: React.ReactNode
+  if (forecasts.status === 'loading') text = 'Chargement des prévisions…'
+  else if (forecasts.status === 'error') text = `Prévisions indisponibles : ${forecasts.message}`
+  else if (forecasts.data === null) text = 'Prévisions pas encore calculées.'
+  else if (f === undefined) text = 'Pas de prévision calculée pour cette série.'
+  else if (!isCurrent(points, f))
+    text = `Pas de prévision affichée : calculée sur les données jusqu'à ${f.derniereAnnee}, antérieures à la dernière année publiée.`
+  else if (f.statut === 'donnees_insuffisantes')
+    text = `Pas de prévision : ${f.points} années publiées, trop peu pour valider un modèle par backtest.`
+  else if (f.statut === 'repli_baseline')
+    text = (
+      <>
+        Pas de prévision : aucun modèle ne fait nettement mieux que la baseline (dernière valeur reconduite) en backtest
+        sur {f.plis} années (MAE de la baseline : {value(f.maeBaseline)}). {f.points} années d'apprentissage.
+      </>
+    )
+  else
+    text = (
+      <>
+        Prévision {f.projection[0]?.annee} – {f.projection.at(-1)?.annee} (tirets ; bandes : intervalles de prédiction à
+        80 % et 95 %). Modèle retenu : {modelLabel(f.modele ?? '')} ; {f.points} années d'apprentissage ({f.premiereAnnee} –{' '}
+        {f.derniereAnnee}). Backtest walk-forward à un an sur {f.plis} années : MAE {value(f.mae)}, RMSE {value(f.rmse)}, MAPE{' '}
+        {formatShare(f.mape)} ; baseline : MAE {value(f.maeBaseline)}.
+      </>
+    )
+  return (
+    <div className="mt-2 text-xs text-slate-400">
+      <p role="note" aria-label="Prévision">
+        {text}
+      </p>
+      {forecasts.status === 'ready' && forecasts.data && f && f.modeles.length > 0 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-slate-400 hover:text-slate-200">Modèles comparés</summary>
+          <div className="overflow-x-auto">
+            <table aria-label="Modèles comparés" className="mt-1 w-full border-collapse">
+              <thead>
+                <tr className="text-left text-slate-500">
+                  <th scope="col" className="py-1 pr-2 font-normal">
+                    Modèle
+                  </th>
+                  <th scope="col" className="px-2 py-1 text-right font-normal">
+                    MAE
+                  </th>
+                  <th scope="col" className="px-2 py-1 text-right font-normal">
+                    RMSE
+                  </th>
+                  <th scope="col" className="px-2 py-1 text-right font-normal">
+                    MAPE
+                  </th>
+                  <th scope="col" className="px-2 py-1 text-right font-normal">
+                    Couverture 80 % / 95 %
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.modeles.map((m) => (
+                  <tr key={m.modele} className={m.modele === f.modele ? 'text-slate-200' : undefined}>
+                    <th scope="row" className="py-1 pr-2 text-left font-normal first-letter:uppercase">
+                      {modelLabel(m.modele)}
+                      {m.modele === f.modele && f.statut === 'prevision' ? ' (retenu)' : ''}
+                    </th>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">{formatIndicatorValue(m.mae)}</td>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">{formatIndicatorValue(m.rmse)}</td>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">{formatShare(m.mape)}</td>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">
+                      {formatShare(m.couverture80)} / {formatShare(m.couverture95)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-slate-500">
+            Erreurs à un an en {unit}, sur les mêmes années pour chaque modèle ; la couverture est la part des années
+            tombées dans l'intervalle annoncé. Calcul du {new Date(forecasts.data.run.computedAt).toLocaleDateString('fr-FR')}.
+          </p>
+        </details>
+      )}
+    </div>
   )
 }
 

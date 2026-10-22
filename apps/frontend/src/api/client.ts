@@ -25,7 +25,7 @@ export class ApiError extends Error {
   }
 }
 
-async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(path, { headers: { Accept: 'application/json' }, signal: signal ?? null })
   if (!res.ok) {
     // Proxies may answer with any body: only trust the uniform error format.
