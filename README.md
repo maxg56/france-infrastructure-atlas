@@ -41,6 +41,37 @@ docker compose -f compose.dev.yaml exec api /app/worker import --force <source> 
 Les sources, leurs licences et leurs limites sont décrites dans
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 
+## Analyses (module `analytics/`)
+
+Les analyses statistiques sont des jobs Python lancés **à la demande** (rien
+ne les planifie) : chacune lit les données publiées en lecture seule, calcule
+et écrit son résultat dans le schéma PostgreSQL `analytics`, que l'API sert
+sur `GET /api/v1/analytics/{analyse}`.
+
+```sh
+docker compose -f compose.dev.yaml run --rm analytics comptages   # une analyse
+docker compose -f compose.dev.yaml run --rm analytics             # analyses disponibles
+curl http://localhost:8000/api/v1/analytics/comptages             # dernier résultat
+```
+
+- **Où sont les résultats :** table `analytics.analytics_<analyse>` (une ligne
+  par résultat) et `analytics.analytics_runs` (une ligne par analyse : version
+  de la méthode, date et durée du calcul, paramètres, versions des Datasets
+  lues, nombre de lignes lues et produites). Un nouveau calcul remplace le
+  précédent en une transaction.
+- **Droits :** le job se connecte avec le rôle `atlas_analytics`, qui ne lit
+  que les vues `published_*` et `communes` et n'écrit que dans `analytics` ;
+  son mot de passe est `ATLAS_ANALYTICS_PASSWORD` (voir `.env.example`), posé
+  par l'API à son démarrage.
+- **Reproduire :** `run.dataVersions` donne la version publiée de chaque
+  Dataset lue et `run.version` celle de la méthode ; chaque analyse documente
+  sa méthode dans `analytics/<analyse>/methode.ipynb`.
+- **Ajouter une analyse :** voir le contrat dans
+  [`docs/adr/0002-module-analytics.md`](docs/adr/0002-module-analytics.md).
+
+`comptages` (nombre d'Infrastructures publiées par couche et par département)
+est l'analyse modèle : elle vérifie la chaîne complète.
+
 ## Production
 
 `compose.yaml` décrit la pile de production (Coolify, Traefik, Authelia,
@@ -52,6 +83,7 @@ sauvegardes quotidiennes) : voir [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 |----------|------------------|--------------------------------------------------------------|
 | API Go et worker | `apps/api`, `apps/worker`, `internal/` | `go run ./apps/api` (avec `ATLAS_DATABASE_URL`), `go test ./...` |
 | Frontend | `apps/frontend`  | `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` |
+| Analyses (Python 3.12, uv) | `analytics/` | `uv sync`, `uv run ruff check .`, `uv run ruff format .`, `uv run pytest`, `uv run python -m socle <analyse>` (variables `PG*` du rôle `atlas_analytics`), `uv run --group notebooks jupyter lab` |
 
 Pour le frontend en mode dev (`pnpm dev`), Vite relaie `/api` vers
 `http://localhost:8080` (modifiable via `ATLAS_API_URL`).
@@ -110,6 +142,12 @@ Deux seams, et seulement deux :
    `apps/frontend/e2e/fixtures` via `mockApi`. Les modules purs ont des tests
    Vitest (`pnpm test`).
 
+Les calculs des analyses Python sont des fonctions pures testées par `pytest`
+sur des jeux figés (`analytics/<analyse>/tests/`), sans base ; les droits des
+rôles analytics et le service des résultats sont vérifiés par le seam backend.
+Les notebooks sont versionnés sans sorties (`uv run nbstripout <notebook>`,
+vérifié en CI).
+
 ## API
 
 | Route                | Description                                     |
@@ -125,6 +163,7 @@ Deux seams, et seulement deux :
 | `GET /api/v1/stats/regions` | Les mêmes indicateurs pour chaque région (`?region=` : une seule ; `404` si inconnue), avec ses séries publiées (`series`, vide s'il n'y en a pas) |
 | `GET /api/v1/stats/departements` | Les mêmes indicateurs pour chaque département (`?departement=`) |
 | `GET /api/v1/export` | Téléchargement des objets d'une couche : `format=csv` ou `geojson`, mêmes paramètres que `/infrastructures` (`layer`, `bbox`, territoire, `attr.*`, `q`). Chaque fichier mentionne l'attribution de la couche et la source et la licence de chaque objet (rappel des obligations ODbL le cas échéant). `403 export_forbidden` si la couche n'est pas exportable (`exportAllowed`), `413` au-delà de 50 000 objets |
+| `GET /api/v1/analytics/{analyse}` | Dernier résultat d'une analyse du module `analytics/` : `analysis`, `run` (`version` de la méthode, `computedAt`, `durationMs`, `parameters`, `dataVersions` : version publiée de chaque Dataset lue, `inputRows`, `outputRows`) et `rows` (colonnes de la table `analytics.analytics_<analyse>` en camelCase). `404` si l'analyse est inconnue ou pas encore calculée |
 | `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche, en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `q` (nom contenant le texte, sans casse ni accents), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.

@@ -23,6 +23,11 @@ vulnérabilité, aucune donnée non publique.
 - **ImportJob** — une exécution du pipeline d'import pour une source : statut,
   compteurs, erreurs, durée.
 - **Territoire** — région, département ou commune (référentiel IGN).
+- **Analyse** — calcul statistique du module `analytics/` (Python) sur les
+  données publiées uniquement, avec sa méthode documentée (notebook) et sa
+  table de résultats `analytics.analytics_<analyse>`. Chaque **exécution**
+  (*run*) enregistre la version de la méthode, ses paramètres et les versions
+  des Datasets lues ; seule la dernière est conservée et servie.
 
 ## Décisions
 

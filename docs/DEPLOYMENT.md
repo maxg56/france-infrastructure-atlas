@@ -16,7 +16,8 @@ Internet ──HTTPS──▶ Traefik (Coolify) ──forward-auth──▶ Auth
    ─────────────────────│──────────────────────────────────────────────────────
                         ▼                                       réseau interne
                        api ◀──────── db (PostGIS) ◀──── backup (pg_dump quotidien)
-                                       ▲
+                                       ▲    ▲
+                                       │    └──── analytics (à la demande : docker compose run)
                                      worker ──────▶ Internet (téléchargement des sources)
 ```
 
@@ -31,7 +32,9 @@ Internet ──HTTPS──▶ Traefik (Coolify) ──forward-auth──▶ Auth
   `frontend` ont un système de fichiers en lecture seule (`tmpfs` pour les
   fichiers temporaires).
   L'API et le worker sont des binaires statiques en image *distroless
-  nonroot* ; le frontend est un nginx non privilégié.
+  nonroot* ; le frontend est un nginx non privilégié ; `analytics` est une
+  image Python qui tourne sous un utilisateur non root, système de fichiers
+  en lecture seule.
 - Chaque service a un healthcheck et `restart: unless-stopped`.
 
 ## 1. 👤 DNS
@@ -93,6 +96,7 @@ authentification de tous, passer la seconde règle en `two_factor`.
    | `TRAEFIK_CERT_RESOLVER` | `letsencrypt` (résolveur de Coolify) |
    | `AUTHELIA_MIDDLEWARE` | `authelia@docker` (nom déclaré à l'étape 2) |
    | `BACKUP_HOUR`, `BACKUP_KEEP_DAYS` | `3`, `14` |
+   | `ATLAS_ANALYTICS_PASSWORD` | secret hexadécimal (`openssl rand -hex 32`) ; facultatif : vide, le module analytics ne peut pas se connecter |
 
    Aucun secret n'est dans le dépôt ; `compose.yaml` refuse de démarrer sans
    `POSTGRES_PASSWORD` ni `ATLAS_DOMAIN`.
@@ -132,6 +136,24 @@ docker compose exec worker /app/worker import --force <source>  # publier malgr�
 - Aucun port publié : `docker compose ps --format '{{.Ports}}'` ne contient
   aucune adresse de l'hôte.
 
+## Analyses (module analytics)
+
+Le service `analytics` n'est démarré ni par le déploiement ni par `up` (profil
+`analytics`) et rien ne le planifie : une analyse se lance à la main, une fois
+l'API démarrée (elle applique les migrations et le mot de passe du rôle) :
+
+```sh
+docker compose run --rm analytics comptages   # analyses disponibles : sans argument
+```
+
+Le job se connecte avec le rôle `atlas_analytics` (`ATLAS_ANALYTICS_PASSWORD`) :
+lecture des seules vues publiées et des communes, écriture du seul schéma
+`analytics`. Il reste sur le réseau `internal`, sans accès sortant ni port.
+Changer le mot de passe : modifier la variable puis redéployer (l'API le
+repose à chaque démarrage). Le résultat est servi par
+`/api/v1/analytics/<analyse>` ; le contrat est décrit dans
+[`adr/0002-module-analytics.md`](adr/0002-module-analytics.md).
+
 ## Sauvegardes et restauration
 
 Le service `backup` fait un `pg_dump` (format personnalisé, compressé) au
@@ -168,9 +190,10 @@ chaque requête : un redéploiement de l'API ne coupe pas le site.
 Le `worker` est `unhealthy` si la base ne répond pas ou si son planificateur
 n'a pas donné signe de vie depuis une heure (import bloqué).
 
-La CI (`.github/workflows/ci.yml`) teste le code, analyse les deux images
-(Trivy : échec sur toute vulnérabilité **critique** corrigeable) et vérifie
-que `compose.yaml` ne publie aucun port.
+La CI (`.github/workflows/ci.yml`) teste le code, analyse les images `api`,
+`frontend` et `analytics` (Trivy : échec sur toute vulnérabilité **critique**
+corrigeable) et vérifie que `compose.yaml` ne publie aucun port, services à la
+demande compris.
 
 ## Sécurité — récapitulatif
 
@@ -180,7 +203,8 @@ que `compose.yaml` ne publie aucun port.
 | Authelia + Traefik | Middleware forward-auth sur l'unique routeur |
 | MFA pour l'administration | Règle `two_factor` pour `atlas-admins` |
 | Pas de port de base exposé | Aucun port publié, réseau `internal` sans sortie |
-| Pas de secret dans le dépôt | Variables Coolify ; `compose.yaml` exige `POSTGRES_PASSWORD` |
+| Pas de secret dans le dépôt | Variables Coolify ; `compose.yaml` exige `POSTGRES_PASSWORD` ; aucune migration ne contient de mot de passe |
+| Analyses sans écriture sur les données publiées | Rôle `atlas_analytics` : lecture des vues `published_*` et de `communes`, écriture du seul schéma `analytics` (vérifié par les tests) |
 | Permissions minimales | `cap_drop: ALL`, `no-new-privileges`, lecture seule, images non root |
 | Images analysées | Trivy en CI |
 | En-têtes HTTP | CSP stricte (pas de script en ligne ; hôtes cartographiques dans `ATLAS_CSP_MAP_HOSTS`), `nosniff`, `Referrer-Policy`, `frame-ancestors 'none'` |
