@@ -1,10 +1,11 @@
-import type { Catalog, Layer } from '../api/types'
+import type { Catalog, ColorRamp, Layer } from '../api/types'
+import { rampGradient, rampStops } from '../map/ramp'
 import { SymbolSwatch } from '../map/SymbolSwatch'
 import { colorOfFamily, layerSwatch, type Swatch, valueSwatches } from '../map/symbol'
 
 /**
- * Lists only the active layers, with their family colour or their colour by
- * value, and the icon of their points.
+ * Lists only the active layers, with their family colour, their colour by
+ * value or their colour ramp, and the icon of their points.
  */
 export function Legend({ catalog, active }: { catalog: Catalog; active: ReadonlySet<string> }) {
   const layers = catalog.layers.filter((l) => active.has(l.id))
@@ -17,13 +18,22 @@ export function Legend({ catalog, active }: { catalog: Catalog; active: Readonly
         <ul className="flex flex-col gap-1 text-sm text-slate-300">
           {layers.map((layer) => {
             const color = colorOfFamily(catalog.families, layer)
+            const ramp = layer.style?.colorRamp
             return (
               <li key={layer.id}>
                 <span className="flex items-center gap-2">
-                  <LegendSymbol layer={layer} swatch={layerSwatch(layer, color)} />
+                  {ramp ? (
+                    <span
+                      aria-hidden
+                      className="inline-block size-3 shrink-0 rounded-sm border border-slate-900"
+                      style={{ backgroundImage: rampGradient(layer, ramp) }}
+                    />
+                  ) : (
+                    <LegendSymbol layer={layer} swatch={layerSwatch(layer, color)} />
+                  )}
                   {layer.label}
                 </span>
-                <Values layer={layer} color={color} />
+                {ramp ? <Ramp layer={layer} ramp={ramp} /> : <Values layer={layer} color={color} />}
               </li>
             )
           })}
@@ -52,5 +62,27 @@ function Values({ layer, color }: { layer: Layer; color: string }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** A colour ramp: its gradient, its stops with their values, and the colour of missing values. */
+function Ramp({ layer, ramp }: { layer: Layer; ramp: ColorRamp }) {
+  const stops = rampStops(layer, ramp)
+  return (
+    <div className="mt-1 pl-6 text-xs text-slate-400">
+      <span
+        aria-hidden
+        className="block h-2 w-full rounded-sm border border-slate-900"
+        style={{ backgroundImage: rampGradient(layer, ramp) }}
+      />
+      <ul aria-label={`Couleurs de ${layer.label}`} className="mt-1 flex flex-col gap-0.5">
+        {stops.map((s) => (
+          <li key={s.label} className="flex items-center gap-2">
+            <span aria-hidden className="inline-block size-3 shrink-0 rounded-sm border border-slate-900" style={{ backgroundColor: s.color }} />
+            {s.label}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

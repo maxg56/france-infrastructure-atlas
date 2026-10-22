@@ -154,6 +154,33 @@ describe('swatches', () => {
     ])
     expect(valueSwatches(stations, ORANGE)).toEqual([])
   })
+
+  it('follow a colour ramp, with no value line', () => {
+    const ramped: Layer = {
+      ...plants,
+      filters: [{ attribute: 'puissance_mw', label: 'Puissance', kind: 'range', unit: 'MW' }],
+      style: {
+        colorRamp: {
+          attribute: 'puissance_mw',
+          kind: 'continuous',
+          stops: [
+            { value: 0, color: '#000000' },
+            { value: 100, color: '#ffffff' },
+          ],
+          noDataColor: '#94a3b8',
+        },
+      },
+    }
+    expect(featureSwatch(ramped, ORANGE, { puissance_mw: 100 })).toEqual({ color: '#ffffff', iconColor: iconColor('#ffffff') })
+    expect(featureSwatch(ramped, ORANGE, {}).color).toBe('#94a3b8')
+    expect(pointSymbol(ramped, ORANGE).color).toEqual([
+      'case',
+      ['==', ['typeof', ['get', 'puissance_mw']], 'number'],
+      ['interpolate', ['linear'], ['get', 'puissance_mw'], 0, '#000000', 100, '#ffffff'],
+      '#94a3b8',
+    ])
+    expect(valueSwatches(ramped, ORANGE)).toEqual([])
+  })
 })
 
 describe('icons', () => {

@@ -1,5 +1,6 @@
 import type { Catalog, Layer } from '../api/types'
 import { ICONS, type IconName } from '../map/icons/drawings'
+import { rampStops } from '../map/ramp'
 import { colorOfFamily, layerSwatch, type Swatch, valueSwatches } from '../map/symbol'
 
 export interface LegendEntry {
@@ -34,6 +35,15 @@ export function imageCaption(catalog: Catalog, active: readonly Layer[], basemap
       indent,
     })
     const color = colorOfFamily(catalog.families, layer)
+    const ramp = layer.style?.colorRamp
+    if (ramp) {
+      // A ramp is listed by its stops (the image has no gradient bar), from
+      // the lowest value to the highest, then the colour of missing values.
+      const [first] = ramp.stops
+      legend.push({ label: layer.label, color: first?.color ?? ramp.noDataColor, line, indent: false })
+      for (const s of rampStops(layer, ramp)) legend.push({ label: s.label, color: s.color, line, indent: true })
+      continue
+    }
     legend.push(entry(layer.label, layerSwatch(layer, color), false))
     for (const v of valueSwatches(layer, color)) legend.push(entry(v.label, v, true))
   }

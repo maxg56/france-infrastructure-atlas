@@ -69,10 +69,26 @@ export interface LayerStyle {
   sizeBy?: { attribute: string; max: number } | { attribute: string; sizes: { value: string; scale: number }[] }
   /** Colour by value of an enum filter attribute; others use the family colour. */
   colorBy?: { attribute: string; colors: { value: string; color: string }[] }
+  /** Continuous colour by a range filter attribute (excludes colorBy). */
+  colorRamp?: ColorRamp
   /** Icon of the layer's points, drawn on the disc (one of the atlas's icons). */
   icon?: string
   /** Icon by value of an enum filter attribute; others use icon. */
   iconBy?: { attribute: string; icons: { value: string; icon: string }[] }
+}
+
+/**
+ * Colours interpolated between stops of increasing values (beyond them: the
+ * colour of the first or last stop); features without a number take
+ * noDataColor. A diverging ramp runs away from its neutral center, one of its
+ * inner stops.
+ */
+export interface ColorRamp {
+  attribute: string
+  kind: 'continuous' | 'diverging'
+  center?: number
+  stops: { value: number; color: string }[]
+  noDataColor: string
 }
 
 export interface Catalog {

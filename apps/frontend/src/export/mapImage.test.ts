@@ -64,4 +64,34 @@ describe('map image caption', () => {
       ['Nucléaire (icône nucléaire)', 'nucleaire', true],
     ])
   })
+
+  it('lists the stops of a colour ramp, then the colour of missing values', () => {
+    const access: Layer = {
+      ...base,
+      id: 'acces',
+      family: 'prod',
+      label: 'Accessibilité',
+      geometryType: 'polygon',
+      datasets: [],
+      filters: [{ attribute: 'distance_km', label: 'Distance', kind: 'range', unit: 'km' }],
+      style: {
+        colorRamp: {
+          attribute: 'distance_km',
+          kind: 'continuous',
+          stops: [
+            { value: 0, color: '#ffffcc' },
+            { value: 20, color: '#253494' },
+          ],
+          noDataColor: '#94a3b8',
+        },
+      },
+    }
+    const { legend } = imageCaption({ ...catalog, layers: [access] }, [access], undefined)
+    expect(legend).toEqual([
+      { label: 'Accessibilité', color: '#ffffcc', line: false, indent: false },
+      { label: '≤ 0 km', color: '#ffffcc', line: false, indent: true },
+      { label: '≥ 20 km', color: '#253494', line: false, indent: true },
+      { label: 'Sans valeur', color: '#94a3b8', line: false, indent: true },
+    ])
+  })
 })

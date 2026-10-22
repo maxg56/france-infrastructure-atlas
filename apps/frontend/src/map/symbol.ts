@@ -1,6 +1,7 @@
 import type { ExpressionSpecification } from 'maplibre-gl'
 import type { Family, Layer } from '../api/types'
 import { type IconName, isIconName } from './icons/drawings'
+import { rampColor, rampExpression, rampStepExpression } from './ramp'
 
 /** Radius of a point symbol without a size attribute (sizes by value are shares of it). */
 export const DEFAULT_RADIUS = 6
@@ -72,9 +73,11 @@ export function iconColor(disc: string): string {
   return 1.05 / (luminance(disc) + 0.05) >= 3 ? LIGHT_ICON : DARK_ICON
 }
 
-/** Colour of a value of the colorBy attribute (the family colour for others). */
-function colorOf(layer: Layer, familyColor: string, value: unknown): string {
-  return layer.style?.colorBy?.colors.find((c) => c.value === value)?.color ?? familyColor
+/** Colour of a value of the colorBy attribute (the family colour for others), or of the ramp. */
+function colorOf(layer: Layer, familyColor: string, properties: Record<string, unknown>): string {
+  const { colorBy, colorRamp } = layer.style ?? {}
+  if (colorRamp) return rampColor(colorRamp, properties[colorRamp.attribute])
+  return colorBy?.colors.find((c) => c.value === properties[colorBy.attribute])?.color ?? familyColor
 }
 
 /** Icon of a value of the iconBy attribute (the layer's icon for others). */
@@ -90,8 +93,8 @@ export function hasIcon(layer: Layer): boolean {
 
 /** The symbol of a feature, from its properties. */
 export function featureSwatch(layer: Layer, familyColor: string, properties: Record<string, unknown>): Swatch {
-  const { colorBy, iconBy } = layer.style ?? {}
-  const color = colorOf(layer, familyColor, colorBy && properties[colorBy.attribute])
+  const { iconBy } = layer.style ?? {}
+  const color = colorOf(layer, familyColor, properties)
   const icon = hasIcon(layer) ? iconOf(layer, iconBy && properties[iconBy.attribute]) : undefined
   return { color, iconColor: iconColor(color), ...(icon ? { icon } : {}) }
 }
@@ -123,9 +126,10 @@ export function valueSwatches(layer: Layer, familyColor: string): ValueSwatch[] 
   })
 }
 
-/** Feature colour: by value of the catalog's colorBy attribute, else the family colour. */
+/** Feature colour: by the catalog's ramp, by value of its colorBy attribute, else the family colour. */
 export function colorExpression(layer: Layer, familyColor: string): Value {
-  const colorBy = layer.style?.colorBy
+  const { colorBy, colorRamp } = layer.style ?? {}
+  if (colorRamp) return rampExpression(colorRamp)
   if (!colorBy || colorBy.colors.length === 0) return familyColor
   return match(colorBy.attribute, colorBy.colors.map((c) => [c.value, c.color]), familyColor)
 }
@@ -162,7 +166,8 @@ function imageExpression(layer: Layer): Value | undefined {
 
 /** Icon colour following the disc colour, value by value. */
 function iconColorExpression(layer: Layer, familyColor: string): Value {
-  const colorBy = layer.style?.colorBy
+  const { colorBy, colorRamp } = layer.style ?? {}
+  if (colorRamp) return rampStepExpression(colorRamp, iconColor)
   if (!colorBy || colorBy.colors.length === 0) return iconColor(familyColor)
   return match(colorBy.attribute, colorBy.colors.map((c) => [c.value, iconColor(c.color)]), iconColor(familyColor))
 }
