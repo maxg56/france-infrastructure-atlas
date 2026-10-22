@@ -273,6 +273,9 @@ type Style struct {
 	// ColorBy colours features by the value of an enum filter attribute;
 	// unlisted values use the family colour.
 	ColorBy *ColorBy `json:"colorBy,omitempty" yaml:"colorBy"`
+	// ColorRamp colours features continuously by the value of a range filter
+	// attribute; it excludes ColorBy.
+	ColorRamp *ColorRamp `json:"colorRamp,omitempty" yaml:"colorRamp"`
 	// Icon draws the layer's points as this icon (one of Icons) on a disc;
 	// without it they are plain discs.
 	Icon string `json:"icon,omitempty" yaml:"icon"`
@@ -313,6 +316,40 @@ type ColorBy struct {
 type ValueColor struct {
 	Value string `json:"value" yaml:"value"`
 	Color string `json:"color" yaml:"color"`
+}
+
+// RampKind is the shape of a colour ramp.
+type RampKind string
+
+const (
+	// RampContinuous runs from the lowest values to the highest (a distance,
+	// a density, a score).
+	RampContinuous RampKind = "continuous"
+	// RampDiverging runs away from a neutral Center on both sides (a residual
+	// around 0, a gap to a reference).
+	RampDiverging RampKind = "diverging"
+)
+
+// DefaultNoDataColor colours the features a ramp has no value for.
+const DefaultNoDataColor = "#94a3b8"
+
+// ColorRamp maps the values of a numeric attribute to colours, linearly
+// interpolated between Stops (in RGB, as the map does); values beyond the
+// first or last stop take its colour. Features without a value take
+// NoDataColor.
+type ColorRamp struct {
+	Attribute string   `json:"attribute" yaml:"attribute"`
+	Kind      RampKind `json:"kind" yaml:"kind"`
+	// Center is the neutral value of a diverging ramp: one of its inner stops.
+	Center      *float64   `json:"center,omitempty" yaml:"center"`
+	Stops       []RampStop `json:"stops" yaml:"stops"`
+	NoDataColor string     `json:"noDataColor" yaml:"noDataColor"`
+}
+
+// RampStop is the colour of one value of a ramp.
+type RampStop struct {
+	Value float64 `json:"value" yaml:"value"`
+	Color string  `json:"color" yaml:"color"`
 }
 
 // SizeBy maps numeric attribute values in [0, Max] to the symbol size
@@ -413,6 +450,9 @@ func (c *Catalog) normalize() {
 			if l.Attributes[j].Kind == "" {
 				l.Attributes[j].Kind = DisplayText
 			}
+		}
+		if r := l.Style.ColorRamp; r != nil && r.NoDataColor == "" {
+			r.NoDataColor = DefaultNoDataColor
 		}
 		l.MaxZoom = MaxSupportedZoom
 		if l.RawMaxZoom != nil {
@@ -530,6 +570,7 @@ func (c *Catalog) validate() error {
 				}
 			}
 		}
+		errs = append(errs, l.validateRamp()...)
 		switch s := l.Style.SizeBy; {
 		case s == nil:
 		case len(s.Sizes) > 0:
@@ -610,6 +651,55 @@ func (c *Catalog) validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// validateRamp checks the layer's colour ramp: on a range filter attribute
+// (so tiles carry it as a number), alone, with increasing stops and, for a
+// diverging ramp, a center among its inner stops.
+func (l Layer) validateRamp() []error {
+	r := l.Style.ColorRamp
+	if r == nil {
+		return nil
+	}
+	var errs []error
+	fail := func(format string, args ...any) {
+		errs = append(errs, fmt.Errorf("layer %q: style.colorRamp: "+format, append([]any{l.ID}, args...)...))
+	}
+	if f, ok := l.Filter(r.Attribute); !ok || f.Kind != FilterRange {
+		fail("attribute %q must be a range filter", r.Attribute)
+	}
+	if l.Style.ColorBy != nil || (l.Analytics != nil && l.Analytics.Groups != nil) {
+		fail("a layer is coloured either by value (colorBy, groups) or by a ramp, not both")
+	}
+	if len(r.Stops) < 2 {
+		fail("at least two stops are needed")
+	}
+	for i, s := range r.Stops {
+		if !hexColor.MatchString(s.Color) {
+			fail("stop %v: colour %q is not #rrggbb", s.Value, s.Color)
+		}
+		if i > 0 && s.Value <= r.Stops[i-1].Value {
+			fail("stop values must increase strictly (%v after %v)", s.Value, r.Stops[i-1].Value)
+		}
+	}
+	if !hexColor.MatchString(r.NoDataColor) {
+		fail("noDataColor %q is not #rrggbb", r.NoDataColor)
+	}
+	switch r.Kind {
+	case RampContinuous:
+		if r.Center != nil {
+			fail("only a diverging ramp has a center")
+		}
+	case RampDiverging:
+		inner := len(r.Stops) > 2 && r.Center != nil &&
+			slices.ContainsFunc(r.Stops[1:len(r.Stops)-1], func(s RampStop) bool { return s.Value == *r.Center })
+		if !inner {
+			fail("a diverging ramp needs a center equal to one of its inner stops (values on both sides)")
+		}
+	default:
+		fail("unknown kind %q (want %s or %s)", r.Kind, RampContinuous, RampDiverging)
+	}
+	return errs
 }
 
 // validateIcons checks the layer's icons: known names, on a point layer, by

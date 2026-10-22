@@ -17,6 +17,11 @@
 # filtre énuméré (les autres valeurs gardent `icon`). Sans icône : un disque.
 # Icônes connues : gare, aeroport, port, usine, centrale, nucleaire, hydraulique,
 # eolien, solaire, thermique, bioenergies, stockage, terminal-methanier, autre.
+# `colorRamp` colore en continu selon un filtre `range` (exclut `colorBy`) :
+# `stops` (valeurs croissantes, couleurs interpolées entre elles ; au-delà, la
+# couleur de l'extrémité), `kind: continuous`, ou `kind: diverging` avec un
+# `center` neutre pris parmi les paliers intérieurs ; `noDataColor` (défaut
+# #94a3b8) pour les objets sans valeur.
 # Stats : unité du comptage (`countUnit`) et limites affichées au dashboard.
 #
 # Couches d'analyse (`analytics`) : elles montrent le dernier calcul d'une
