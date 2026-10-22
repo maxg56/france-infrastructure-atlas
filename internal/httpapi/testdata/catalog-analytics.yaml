@@ -1,0 +1,42 @@
+families:
+  - { id: production, label: Production énergétique, color: "#f5a524" }
+  - { id: analyses, label: Analyses territoriales, color: "#34d399" }
+layers:
+  - id: production-installations
+    family: production
+    label: Installations de production
+    geometryType: point
+    renderMode: features
+    datasets: [odre-registre-production]
+    exportAllowed: true
+    filters:
+      - attribute: subcategory
+        label: Filière
+        kind: enum
+        values: [{ value: eolien, label: Éolien }]
+  - id: typologie-departements
+    family: analyses
+    label: Typologie des départements
+    geometryType: polygon
+    renderMode: tiles
+    minZoom: 3
+    datasets: [odre-registre-production]
+    exportAllowed: false
+    attribution: "Typologie : analyse de l'atlas"
+    analytics:
+      analysis: typologie
+      territory: departement
+      groups:
+        attribute: groupe
+        label: groupe_libelle
+        description: groupe_description
+        rank: rang_typique
+        # Two colours for three groups: the third takes the family colour.
+        colors: ["#111111", "#222222"]
+    filters:
+      - { attribute: groupe, label: Groupe, kind: enum }
+      - { attribute: eolien_densite, label: Éolien, kind: range }
+      - { attribute: port, label: Port, kind: boolean }
+    attributes:
+      - { attribute: eolien_densite, label: Installations éoliennes, kind: number }
+      - { attribute: silhouette, label: Silhouette, kind: number }

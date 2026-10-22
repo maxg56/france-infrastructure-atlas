@@ -5,16 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-)
 
-// analysisName is the identifier of an analysis: its results are in
-// analytics.analytics_<name> (63 bytes at most, PostgreSQL's limit).
-var analysisName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,52}$`)
+	"github.com/maxg56/france-infrastructure-atlas/internal/catalog"
+)
 
 type analysisRun struct {
 	id           int64
@@ -41,7 +38,7 @@ func (d Deps) analytics(w http.ResponseWriter, r *http.Request) {
 	notFound := func() {
 		writeError(w, http.StatusNotFound, "not_found", "analyse inconnue ou pas encore calculée : "+name)
 	}
-	if !analysisName.MatchString(name) {
+	if !catalog.AnalysisName.MatchString(name) {
 		notFound()
 		return
 	}

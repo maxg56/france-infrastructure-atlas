@@ -77,8 +77,8 @@ func (d Deps) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "database": "ok"})
 }
 
-func (d Deps) layers(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, d.Catalog)
+func (d Deps) layers(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, d.servedCatalog(r.Context()))
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

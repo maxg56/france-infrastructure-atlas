@@ -102,7 +102,7 @@ func (s Store) Get(ctx context.Context, id string, rankBy func(layer string) str
 	}
 	d.Type = "Feature"
 	d.Geometry = []byte(geometry)
-	d.Properties = properties(attributes, name, d.Dataset.ID, subcategory, region, departement)
+	d.Properties = properties(attributes, name, &d.Dataset.ID, subcategory, region, departement)
 
 	merged, err := s.merged(ctx, d.ID)
 	if err != nil {

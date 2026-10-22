@@ -202,6 +202,12 @@ func TestCatalogRejectsInvalidDeclarations(t *testing.T) {
 		"iconBy undeclared value":   "testdata/invalid-iconby-value.yaml",
 		"iconBy without icon":       "testdata/invalid-iconby-without-icon.yaml",
 		"sizes undeclared value":    "testdata/invalid-sizeby-value.yaml",
+		"analytics territory":       "testdata/invalid-analytics-territory.yaml",
+		"analytics export":          "testdata/invalid-analytics-export.yaml",
+		"analytics group values":    "testdata/invalid-analytics-group-values.yaml",
+		"analytics group filter":    "testdata/invalid-analytics-group-filter.yaml",
+		"analytics geometry":        "testdata/invalid-analytics-geometry.yaml",
+		"analytics id of a dataset": "testdata/invalid-analytics-id.yaml",
 	}
 	for name, path := range cases {
 		t.Run(name, func(t *testing.T) {

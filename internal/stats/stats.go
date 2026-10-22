@@ -197,7 +197,8 @@ func (s Service) figures(ctx context.Context, level Level) (figures, error) {
 	return s.Cache.get(ctx, s.Pool, level, func() (figures, error) { return s.compute(ctx, level) })
 }
 
-// compute aggregates every catalog layer with published data at the level.
+// compute aggregates every catalog layer of Infrastructures with published
+// data at the level (analytics layers have no indicators).
 func (s Service) compute(ctx context.Context, level Level) (figures, error) {
 	published, err := s.publishedSources(ctx)
 	if err != nil {
@@ -209,6 +210,9 @@ func (s Service) compute(ctx context.Context, level Level) (figures, error) {
 	}
 	f := figures{areas: areas}
 	for _, layer := range s.Catalog.Layers {
+		if layer.Analytics != nil {
+			continue
+		}
 		d := layerData{layer: layer}
 		var oldest time.Time
 		for _, id := range layer.Datasets {

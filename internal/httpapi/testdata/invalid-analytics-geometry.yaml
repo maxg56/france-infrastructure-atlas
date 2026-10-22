@@ -1,0 +1,10 @@
+families:
+  - { id: a, label: A, color: "#000000" }
+layers:
+  - id: t
+    family: a
+    label: T
+    geometryType: point
+    renderMode: tiles
+    datasets: [d]
+    analytics: { analysis: typologie, territory: departement }

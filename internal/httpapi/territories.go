@@ -47,10 +47,12 @@ func (d Deps) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "erreur lors de la recherche")
 		return
 	}
-	// Only layers the catalog exposes are searched.
+	// Only layers of Infrastructures the catalog exposes are searched.
 	layers := make([]string, 0, len(d.Catalog.Layers))
 	for _, l := range d.Catalog.Layers {
-		layers = append(layers, l.ID)
+		if l.Analytics == nil {
+			layers = append(layers, l.ID)
+		}
 	}
 	infrastructures, err := store.SearchInfrastructures(r.Context(), q, layers, infrastructureSearchLimit)
 	if err != nil {

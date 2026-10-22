@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -74,7 +75,8 @@ type Family struct {
 	Color string `json:"color" yaml:"color"`
 }
 
-// Layer is one displayable, toggleable set of Infrastructures.
+// Layer is one displayable, toggleable set of Infrastructures, or of the
+// results of an analysis (Analytics).
 type Layer struct {
 	ID           string       `json:"id" yaml:"id"`
 	Family       string       `json:"family" yaml:"family"`
@@ -100,6 +102,123 @@ type Layer struct {
 	Attributes []DisplayAttribute `json:"attributes" yaml:"attributes"`
 	// Stats describes the layer's dashboard indicators.
 	Stats LayerStats `json:"-" yaml:"stats"`
+	// Analytics feeds the layer from an analysis rather than from
+	// Infrastructures; Datasets then lists the Datasets the analysis reads.
+	Analytics *AnalyticsSource `json:"analytics,omitempty" yaml:"analytics"`
+}
+
+// TerritoryLevel is the kind of Territoire the rows of an analysis describe.
+type TerritoryLevel string
+
+const (
+	TerritoryRegion      TerritoryLevel = "region"
+	TerritoryDepartement TerritoryLevel = "departement"
+	TerritoryCommune     TerritoryLevel = "commune"
+)
+
+// AnalysisName is the shape of an analysis name: its results are in
+// analytics.analytics_<name> (63 bytes at most, PostgreSQL's limit).
+var AnalysisName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,52}$`)
+
+// AnalyticsSource feeds a layer from the latest run of an analysis of the
+// analytics module: one feature per row of analytics.analytics_<Analysis>,
+// drawn with the boundary of the Territoire whose code is in the row's
+// column named after Territory ("departement": the département code). The
+// other columns are the features' attributes, which filters and the detail
+// sheet use like Infrastructure attributes.
+type AnalyticsSource struct {
+	Analysis  string           `json:"analysis" yaml:"analysis"`
+	Territory TerritoryLevel   `json:"territory" yaml:"territory"`
+	Groups    *AnalyticsGroups `json:"groups,omitempty" yaml:"groups"`
+	// Run is the latest run, set when the catalog is served; nil when the
+	// analysis has not been computed yet.
+	Run *AnalyticsRun `json:"run" yaml:"-"`
+}
+
+// AnalyticsGroups declares that each row belongs to a group computed by the
+// analysis (a typology). Groups are only known once computed: the catalog is
+// served with the enum filter on Attribute listing the groups of the latest
+// run, labelled by the Label column, and the layer coloured by group with
+// Colors, in group order.
+type AnalyticsGroups struct {
+	Attribute string `json:"attribute" yaml:"attribute"`
+	Label     string `json:"label" yaml:"label"`
+	// Description and Rank (1: the most typical row of its group) feed the
+	// group's detail sheet; both are optional.
+	Description string   `json:"description,omitempty" yaml:"description"`
+	Rank        string   `json:"rank,omitempty" yaml:"rank"`
+	Colors      []string `json:"-" yaml:"colors"`
+}
+
+// AnalyticsRun identifies the run a layer shows.
+type AnalyticsRun struct {
+	Version    string    `json:"version"`
+	ComputedAt time.Time `json:"computedAt"`
+}
+
+// Columns lists the columns the layer reads from its analysis table: the
+// territory code, then every attribute it filters, colours or displays.
+func (a AnalyticsSource) Columns(l Layer) []string {
+	cols := []string{string(a.Territory)}
+	add := func(c string) {
+		if c != "" && !slices.Contains(cols, c) {
+			cols = append(cols, c)
+		}
+	}
+	if g := a.Groups; g != nil {
+		add(g.Attribute)
+		add(g.Label)
+		add(g.Description)
+		add(g.Rank)
+	}
+	for _, f := range l.Filters {
+		add(f.Attribute)
+	}
+	for _, at := range l.Attributes {
+		add(at.Attribute)
+	}
+	return cols
+}
+
+// WithRun returns the layer as served for a run of its analysis: its groups
+// (value and label, in order) become the values of the group filter and the
+// colours of the layer. Groups beyond the declared colours take the family
+// colour. The catalog itself is left unchanged.
+func (l Layer) WithRun(run *AnalyticsRun, groups []FilterValue) Layer {
+	if l.Analytics == nil {
+		return l
+	}
+	a := *l.Analytics
+	a.Run = run
+	l.Analytics = &a
+	g := a.Groups
+	if g == nil {
+		return l
+	}
+	l.Filters = slices.Clone(l.Filters)
+	for i := range l.Filters {
+		if l.Filters[i].Attribute == g.Attribute {
+			l.Filters[i].Values = slices.Clone(groups)
+		}
+	}
+	colors := []ValueColor{}
+	for i, v := range groups {
+		if i < len(g.Colors) {
+			colors = append(colors, ValueColor{Value: v.Value, Color: g.Colors[i]})
+		}
+	}
+	l.Style.ColorBy = &ColorBy{Attribute: g.Attribute, Colors: colors}
+	return l
+}
+
+// AllowsValue reports whether an enum filter of the layer accepts this value:
+// a declared value, or, for the groups of an analysis, any well-formed one
+// (the groups of the latest run are only known when serving).
+func (l Layer) AllowsValue(f Filter, v string) bool {
+	if a := l.Analytics; a != nil && a.Groups != nil && a.Groups.Attribute == f.Attribute {
+		return enumValueShape.MatchString(v)
+	}
+	return f.HasValue(v)
 }
 
 // LayerStats words the layer's dashboard indicators.
@@ -330,7 +449,16 @@ func (c *Catalog) validate() error {
 		families[f.ID] = true
 	}
 	layers := map[string]bool{}
+	datasets := map[string]bool{}
 	for _, l := range c.Layers {
+		for _, d := range l.Datasets {
+			datasets[d] = true
+		}
+	}
+	for _, l := range c.Layers {
+		if l.Analytics != nil {
+			errs = append(errs, validateAnalytics(l, datasets)...)
+		}
 		if l.ID == "" || layers[l.ID] {
 			errs = append(errs, fmt.Errorf("layer %q: missing or duplicate id", l.ID))
 		}
@@ -439,7 +567,11 @@ func (c *Catalog) validate() error {
 			}
 			switch f.Kind {
 			case FilterEnum:
-				if len(f.Values) == 0 {
+				groups := l.Analytics != nil && l.Analytics.Groups != nil && l.Analytics.Groups.Attribute == f.Attribute
+				switch {
+				case groups && len(f.Values) > 0:
+					errs = append(errs, fmt.Errorf("layer %q: the values of group filter %q come from the analysis: list none", l.ID, f.Attribute))
+				case !groups && len(f.Values) == 0:
 					errs = append(errs, fmt.Errorf("layer %q: enum filter %q has no values", l.ID, f.Attribute))
 				}
 				values := map[string]bool{}
@@ -509,6 +641,80 @@ func (l Layer) validateIcons() []error {
 	for _, vi := range iconBy.Icons {
 		if !f.HasValue(vi.Value) || !KnownIcon(vi.Icon) {
 			errs = append(errs, fmt.Errorf("layer %q: style.iconBy: %q → %q is not a declared value with a known icon", l.ID, vi.Value, vi.Icon))
+		}
+	}
+	return errs
+}
+
+var territoryLevels = []TerritoryLevel{TerritoryRegion, TerritoryDepartement, TerritoryCommune}
+
+// validateAnalytics checks an analytics layer: it draws territories from the
+// results of an analysis, so the options about Infrastructures do not apply.
+func validateAnalytics(l Layer, datasets map[string]bool) []error {
+	var errs []error
+	fail := func(format string, args ...any) {
+		errs = append(errs, fmt.Errorf("layer %q: analytics: "+format, append([]any{l.ID}, args...)...))
+	}
+	a := l.Analytics
+	if !AnalysisName.MatchString(a.Analysis) {
+		fail("analysis %q must match %s", a.Analysis, AnalysisName)
+	}
+	if !slices.Contains(territoryLevels, a.Territory) {
+		fail("unknown territory %q (want one of %v)", a.Territory, territoryLevels)
+	}
+	if l.GeometryType != GeometryPolygon {
+		fail("the layer draws territories: geometryType must be polygon")
+	}
+	if len(l.Datasets) == 0 {
+		fail("datasets must list the Datasets the analysis reads (they are cited as its sources)")
+	}
+	if l.ExportAllowed {
+		fail("results derived from the sources are not exported: exportAllowed must be false")
+	}
+	if l.Dedup != nil || l.GeometryPrecision != 0 || l.Style.SizeBy != nil {
+		fail("dedup, geometryPrecision and style.sizeBy only apply to Infrastructures")
+	}
+	// Feature ids are "<layer>:<territory code>": they must not look like the
+	// id of an Infrastructure ("<dataset>:<source id>").
+	if datasets[l.ID] {
+		fail("the layer id is also a dataset id")
+	}
+	for _, f := range l.Filters {
+		if f.Attribute == "subcategory" || f.Attribute == string(a.Territory) {
+			fail("filter %q: analysis rows have no subcategory, and the territory is not an attribute", f.Attribute)
+		}
+	}
+	for _, at := range l.Attributes {
+		if at.Attribute == string(a.Territory) {
+			fail("attribute %q: the territory is not an attribute", at.Attribute)
+		}
+	}
+	g := a.Groups
+	if g == nil {
+		return errs
+	}
+	if l.Style.ColorBy != nil {
+		fail("a layer with groups is coloured by group: declare no style.colorBy")
+	}
+	for _, col := range []string{g.Attribute, g.Label} {
+		if !attributeName.MatchString(col) || reservedAttributes[col] {
+			fail("groups: column %q must match %s and not be reserved", col, attributeName)
+		}
+	}
+	for _, col := range []string{g.Description, g.Rank} {
+		if col != "" && (!attributeName.MatchString(col) || reservedAttributes[col]) {
+			fail("groups: column %q must match %s and not be reserved", col, attributeName)
+		}
+	}
+	if f, ok := l.Filter(g.Attribute); !ok || f.Kind != FilterEnum {
+		fail("groups: attribute %q must be declared as an enum filter (filter by group)", g.Attribute)
+	}
+	if len(g.Colors) == 0 {
+		fail("groups: colors must list at least one colour")
+	}
+	for _, c := range g.Colors {
+		if !hexColor.MatchString(c) {
+			fail("groups: colour %q is not #rrggbb", c)
 		}
 	}
 	return errs

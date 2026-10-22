@@ -39,9 +39,14 @@ func (d Deps) tile(w http.ResponseWriter, r *http.Request) {
 	columns := tileColumns(layer)
 
 	// The tile only changes with a new published version of the layer's
-	// datasets, or with the columns the catalog asks for: revalidation is cheap
-	// and never serves stale data.
-	versions, err := d.versions.get(r.Context(), store, layer.ID, layer.Datasets)
+	// datasets (a new run of its analysis), or with the columns the catalog
+	// asks for: revalidation is cheap and never serves stale data.
+	versions, err := d.versions.get(r.Context(), layer.ID, func() (string, error) {
+		if a := layer.Analytics; a != nil {
+			return analyticsVersion(r.Context(), store, a)
+		}
+		return store.PublishedVersions(r.Context(), layer.ID, layer.Datasets)
+	})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "tile versions", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "erreur lors de la lecture de la tuile")
@@ -88,7 +93,8 @@ func tileCoordinates(r *http.Request) (z, x, y int, err error) {
 }
 
 // tileColumns are the attributes the map needs from tiles: filtered, size
-// and colour attributes, typed like their filters.
+// and colour attributes, typed like their filters, and the group label of a
+// typology (for the tooltip).
 func tileColumns(layer catalog.Layer) []geo.TileColumn {
 	seen := map[string]bool{"subcategory": true}
 	var cols []geo.TileColumn
@@ -111,11 +117,15 @@ func tileColumns(layer catalog.Layer) []geo.TileColumn {
 			add(f.Attribute, geo.TextColumn)
 		}
 	}
+	if a := layer.Analytics; a != nil && a.Groups != nil {
+		add(a.Groups.Label, geo.TextColumn)
+	}
 	return cols
 }
 
-// versionCache keeps the published versions of datasets for a few seconds,
-// sparing a query per tile (a view loads dozens); an import shows up within ttl.
+// versionCache keeps the published versions of a layer's data for a few
+// seconds, sparing a query per tile (a view loads dozens); an import or a new
+// run shows up within ttl.
 type versionCache struct {
 	mu      sync.Mutex
 	ttl     time.Duration
@@ -131,20 +141,20 @@ func newVersionCache(ttl time.Duration) *versionCache {
 	return &versionCache{ttl: ttl, entries: map[string]cachedVersions{}}
 }
 
-func (c *versionCache) get(ctx context.Context, store geo.Store, layer string, datasets []string) (string, error) {
-	k := layer + "|" + strings.Join(datasets, ",")
+// get returns the cached version key of a layer, or loads it.
+func (c *versionCache) get(ctx context.Context, layer string, load func() (string, error)) (string, error) {
 	c.mu.Lock()
-	e, ok := c.entries[k]
+	e, ok := c.entries[layer]
 	c.mu.Unlock()
 	if ok && time.Now().Before(e.expires) {
 		return e.key, nil
 	}
-	key, err := store.PublishedVersions(ctx, layer, datasets)
+	key, err := load()
 	if err != nil {
 		return "", err
 	}
 	c.mu.Lock()
-	c.entries[k] = cachedVersions{key: key, expires: time.Now().Add(c.ttl)}
+	c.entries[layer] = cachedVersions{key: key, expires: time.Now().Add(c.ttl)}
 	c.mu.Unlock()
 	return key, nil
 }

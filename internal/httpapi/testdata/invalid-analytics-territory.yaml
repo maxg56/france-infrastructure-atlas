@@ -1,0 +1,10 @@
+families:
+  - { id: a, label: A, color: "#000000" }
+layers:
+  - id: t
+    family: a
+    label: T
+    geometryType: polygon
+    renderMode: tiles
+    datasets: [d]
+    analytics: { analysis: typologie, territory: canton }

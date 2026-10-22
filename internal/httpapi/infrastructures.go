@@ -78,7 +78,7 @@ func (d Deps) parseQuery(r *http.Request) (geo.Query, error) {
 // parseFilters reads the territory and attribute filters shared by the list
 // and the tiles.
 func parseFilters(layer catalog.Layer, p url.Values) (geo.Query, error) {
-	q := geo.Query{Layer: layer.ID}
+	q := geo.Query{Layer: layer.ID, Source: analyticsSource(layer)}
 	for _, f := range []struct {
 		param string
 		dst   *string

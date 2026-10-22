@@ -9,15 +9,18 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // BBox is a lon/lat bounding box in EPSG:4326.
 type BBox struct{ MinLon, MinLat, MaxLon, MaxLat float64 }
 
-// Query selects published Infrastructures of one layer.
+// Query selects published Infrastructures of one layer, or the results of
+// an analysis drawn as territories when Source is set.
 type Query struct {
 	Layer       string
+	Source      *AnalyticsSource
 	BBox        *BBox
 	Region      string
 	Departement string
@@ -27,6 +30,54 @@ type Query struct {
 	Limit      int
 	// After is the decoded cursor: the last id of the previous page.
 	After string
+}
+
+// AnalyticsSource reads a layer from the latest run of an analysis: the rows
+// of analytics.analytics_<Analysis>, each drawn as the Territoire ("region",
+// "departement" or "commune") whose code is in its column named Territory.
+// Both names are validated by the catalog.
+type AnalyticsSource struct {
+	Analysis  string
+	Territory string
+}
+
+// territorySQL selects the territories of a level with the columns of an
+// Infrastructure's territory.
+var territorySQL = map[string]string{
+	"region":      `SELECT code, nom, code AS region, NULL::text AS departement, geom FROM regions`,
+	"departement": `SELECT code, nom, region, code AS departement, geom FROM departements`,
+	"commune":     `SELECT code, nom, region, departement, geom FROM communes WHERE geom IS NOT NULL`,
+}
+
+// relation returns the relation q reads, with the columns of
+// published_infrastructures: the view itself, or for an analytics layer the
+// rows of the analysis's latest run, joined to their territory. Such a
+// feature's id is "<layer>:<territory code>", its name the territory's, and
+// its attributes the row's other columns; it has no subcategory nor dataset.
+func relation(q Query, args *[]any) (string, error) {
+	if q.Source == nil {
+		return "published_infrastructures", nil
+	}
+	territory, ok := territorySQL[q.Source.Territory]
+	if !ok {
+		return "", fmt.Errorf("unknown territory level %q", q.Source.Territory)
+	}
+	arg := func(v any) int {
+		*args = append(*args, v)
+		return len(*args)
+	}
+	table := pgx.Identifier{"analytics", "analytics_" + q.Source.Analysis}.Sanitize()
+	key := pgx.Identifier{q.Source.Territory}.Sanitize()
+	layer, analysis, column := arg(q.Layer), arg(q.Source.Analysis), arg(q.Source.Territory)
+	return fmt.Sprintf(`(
+		SELECT $%[1]d::text || ':' || t.code AS id, t.nom AS name, $%[1]d::text AS layer, NULL::text AS subcategory,
+			t.region, t.departement, to_jsonb(a) - 'run_id' - $%[3]d::text AS attributes, t.geom,
+			NULL::text AS dataset_id
+		FROM %[4]s a
+		JOIN (%[5]s) t ON t.code = a.%[6]s
+		WHERE a.run_id = (SELECT id FROM analytics.analytics_runs WHERE analysis = $%[2]d
+			ORDER BY computed_at DESC, id DESC LIMIT 1)
+	)`, layer, analysis, column, table, territory, key), nil
 }
 
 // conditions returns the SQL conditions (on alias i) selecting q's layer,
@@ -133,11 +184,15 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 		return Page{}, fmt.Errorf("list infrastructures: limit must be positive, got %d", q.Limit)
 	}
 	args := []any{}
+	rel, err := relation(q, &args)
+	if err != nil {
+		return Page{}, err
+	}
 	where, err := conditions(q, &args)
 	if err != nil {
 		return Page{}, err
 	}
-	from := "FROM published_infrastructures i WHERE " + strings.Join(where, " AND ")
+	from := "FROM " + rel + " i WHERE " + strings.Join(where, " AND ")
 
 	page := Page{Type: "FeatureCollection", Features: []Feature{}}
 	if q.After == "" {
@@ -165,11 +220,11 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			f                                Feature
-			geometry                         string
-			name, dataset                    string
-			subcategory, region, departement *string
-			attributes                       map[string]any
+			f                                         Feature
+			geometry                                  string
+			name                                      string
+			subcategory, dataset, region, departement *string
+			attributes                                map[string]any
 		)
 		if err := rows.Scan(&f.ID, &geometry, &name, &subcategory, &dataset, &region, &departement, &attributes); err != nil {
 			return Page{}, err
@@ -192,13 +247,13 @@ func (s Store) List(ctx context.Context, q Query) (Page, error) {
 
 // properties merges the public attributes with the reserved keys. Attributes
 // go first, so they can never shadow name, dataset, subcategory or territory.
-func properties(attributes map[string]any, name, dataset string, subcategory, region, departement *string) map[string]any {
+func properties(attributes map[string]any, name string, dataset, subcategory, region, departement *string) map[string]any {
 	p := attributes
 	if p == nil {
 		p = map[string]any{}
 	}
 	p["name"] = name
-	p["dataset"] = dataset
+	setIfPresent(p, "dataset", dataset)
 	setIfPresent(p, "subcategory", subcategory)
 	setIfPresent(p, "region", region)
 	setIfPresent(p, "departement", departement)

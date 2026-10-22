@@ -34,9 +34,14 @@ type TileQuery struct {
 }
 
 // Tile returns the Mapbox Vector Tile of the published Infrastructures of a
-// layer, with one MVT layer named after it. An empty tile is nil.
+// layer (or of its analysis rows), with one MVT layer named after it. An
+// empty tile is nil.
 func (s Store) Tile(ctx context.Context, q TileQuery) ([]byte, error) {
 	args := []any{}
+	rel, err := relation(q.Query, &args)
+	if err != nil {
+		return nil, err
+	}
 	where, err := conditions(q.Query, &args)
 	if err != nil {
 		return nil, err
@@ -69,11 +74,11 @@ func (s Store) Tile(ctx context.Context, q TileQuery) ([]byte, error) {
 		),
 		features AS (
 			SELECT ST_AsMVTGeom(ST_Transform(i.geom, 3857), env.g, 4096, 64, true) AS geom, %[4]s
-			FROM published_infrastructures i, env
+			FROM %[7]s i, env
 			WHERE %[5]s AND i.geom && ST_Transform(env.buffered, 4326)
 		)
 		SELECT ST_AsMVT(features.*, $%[6]d, 4096, 'geom') FROM features WHERE geom IS NOT NULL`,
-		z, x, y, strings.Join(cols, ", "), strings.Join(where, " AND "), len(args))
+		z, x, y, strings.Join(cols, ", "), strings.Join(where, " AND "), len(args), rel)
 
 	var tile []byte
 	if err := s.Pool.QueryRow(ctx, sql, args...).Scan(&tile); err != nil {

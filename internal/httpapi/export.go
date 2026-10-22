@@ -41,6 +41,11 @@ func (d Deps) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	layer, _ := d.Catalog.Layer(q.Layer)
+	if layer.Analytics != nil {
+		writeError(w, http.StatusForbidden, "export_forbidden",
+			"la couche « "+layer.Label+" » montre les résultats d'une analyse, dérivés de ses sources : pas d'export de fichier")
+		return
+	}
 	if !layer.ExportAllowed {
 		writeError(w, http.StatusForbidden, "export_forbidden",
 			"la licence des données de la couche « "+layer.Label+" » n'autorise pas leur redistribution : export indisponible")

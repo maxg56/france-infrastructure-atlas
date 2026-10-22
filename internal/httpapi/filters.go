@@ -65,7 +65,7 @@ func parseAttributeFilters(layer catalog.Layer, p url.Values) ([]geo.AttributeFi
 		case decl.Kind == catalog.FilterEnum && bound == "":
 			values := strings.Split(value, ",")
 			for _, v := range values {
-				if !decl.HasValue(v) {
+				if !layer.AllowsValue(decl, v) {
 					return nil, fmt.Errorf("valeur non déclarée pour %s : %q", key, v)
 				}
 			}
