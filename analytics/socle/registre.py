@@ -14,6 +14,7 @@ ANALYSES = (
     "typologie",
     "accessibilite",
     "regroupements",
+    "autocorrelation",
 )
 
 

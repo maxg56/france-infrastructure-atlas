@@ -225,7 +225,7 @@ func TestAnalytics(t *testing.T) {
 			  AND has_table_privilege(r.role, c.oid, p.priv)
 			  AND NOT (p.priv = 'SELECT' AND c.relname IN ('published_infrastructures', 'published_series_points',
 			           'published_import_jobs', 'communes', 'departements_superficies', 'communes_accessibilite',
-			           'spatial_ref_sys', 'geometry_columns', 'geography_columns'))
+			           'departements_voisins', 'spatial_ref_sys', 'geometry_columns', 'geography_columns'))
 			ORDER BY 1`)
 		granted, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil || len(granted) != 0 {

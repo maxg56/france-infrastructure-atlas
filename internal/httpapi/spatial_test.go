@@ -3,6 +3,8 @@ package httpapi_test
 import (
 	"encoding/json"
 	"math"
+	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -207,6 +209,131 @@ func TestCommunesAccessibility(t *testing.T) {
 		}
 		if strings.Count(text, "Order By: ((geom)::geography <-> (c.centre)::geography)") != 3 {
 			t.Fatalf("plan without ordered index scans:\n%s", text)
+		}
+	})
+}
+
+func TestDepartementsNeighbours(t *testing.T) {
+	db := testkit.StartPostGIS(t)
+	// A 3 × 3 grid of square départements (11 to 33, column then row), and an
+	// island apart.
+	if _, err := db.Pool.Exec(t.Context(), `
+		INSERT INTO regions (code, nom, geom) VALUES ('r', 'R', ST_Multi(ST_MakeEnvelope(0, 0, 10, 10, 4326)));
+		INSERT INTO departements (code, nom, region, geom)
+		SELECT x || '' || y, 'D' || x || y, 'r', ST_Multi(ST_MakeEnvelope(x - 1, y - 1, x, y, 4326))
+		FROM generate_series(1, 3) x, generate_series(1, 3) y;
+		INSERT INTO departements (code, nom, region, geom)
+		VALUES ('99', 'Île', 'r', ST_Multi(ST_MakeEnvelope(8, 8, 9, 9, 4326)))`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.SetAnalyticsPassword(t.Context(), db.Pool, "mot-de-passe-de-test"); err != nil {
+		t.Fatal(err)
+	}
+	analytics, err := connectAnalytics(t, db, "mot-de-passe-de-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := analytics.Query(t.Context(), `SELECT code, voisin FROM departements_voisins ORDER BY code, voisin`)
+	neighbours := map[string][]string{}
+	var code, voisin string
+	if _, err := pgx.ForEachRow(rows, []any{&code, &voisin}, func() error {
+		neighbours[code] = append(neighbours[code], voisin)
+		return nil
+	}); err != nil {
+		t.Fatalf("the analytics role reads departements_voisins: %v", err)
+	}
+	// Queen contiguity: a shared corner is enough.
+	for code, want := range map[string][]string{
+		"22": {"11", "12", "13", "21", "23", "31", "32", "33"},
+		"11": {"12", "21", "22"},
+		"12": {"11", "13", "21", "22", "23"},
+	} {
+		if !slices.Equal(neighbours[code], want) {
+			t.Fatalf("neighbours of %s = %v, want %v", code, neighbours[code], want)
+		}
+	}
+	if _, ok := neighbours["99"]; ok || len(neighbours) != 9 {
+		t.Fatalf("neighbours = %v (the island has none)", neighbours)
+	}
+	// Symmetric: each pair in both directions.
+	n := 0
+	for _, vs := range neighbours {
+		n += len(vs)
+	}
+	if n != 2*20 {
+		t.Fatalf("%d directed pairs, want 40 (20 pairs)", n)
+	}
+}
+
+// TestSpatialAnalysisLayers serves runs of the three spatial analyses, as the
+// module writes them, through the layers of configs/layers.yaml.
+func TestSpatialAnalysisLayers(t *testing.T) {
+	db := testkit.StartPostGIS(t)
+	loadTerritories(t, db)
+	srv := newServer(t, db, "../../configs/layers.yaml")
+	if err := database.SetAnalyticsPassword(t.Context(), db.Pool, "mot-de-passe-de-test"); err != nil {
+		t.Fatal(err)
+	}
+	analytics, err := connectAnalytics(t, db, "mot-de-passe-de-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeRun(t, analytics, "accessibilite", "1", func(tx pgx.Tx, runID int64) error {
+		_, err := tx.Exec(t.Context(), `
+			INSERT INTO analytics.analytics_accessibilite VALUES
+				($1, '69381', 'Lyon 1er Arrondissement (69)', 2.31, 'Lyon Vaise', 21.4, 'Lyon Saint-Exupéry', 5.7, 'port Édouard-Herriot', 82.9, 3),
+				($1, '35288', 'Saint-Malo (35)', 3.2, 'Saint-Malo', 66.0, 'Rennes', NULL, NULL, 52.6, 2)`, runID)
+		return err
+	})
+	writeRun(t, analytics, "regroupements", "1", func(tx pgx.Tx, runID int64) error {
+		_, err := tx.Exec(t.Context(), `
+			INSERT INTO analytics.analytics_regroupements VALUES
+				($1, 'eolien-1', 'eolien', 'Regroupement éolien 1 · Ille-et-Vilaine', '53', '35', 4, 48.5, 3.2, 'SRID=4326;POINT(-1.99 48.64)')`, runID)
+		return err
+	})
+	writeRun(t, analytics, "autocorrelation", "1", func(tx pgx.Tx, runID int64) error {
+		_, err := tx.Exec(t.Context(), `
+			INSERT INTO analytics.analytics_autocorrelation VALUES
+				($1, '69', 6, 12.0, 1.4, 0.004, 'chaud', 0.41, 0.001, 30.0, -0.2, 0.31, 'non-significatif', 0.12, 0.08),
+				($1, '07', 5, 0.5, 0.9, 0.012, 'froid', 0.41, 0.001, 55.0, 0.3, 0.02, 'haut-bas', 0.12, 0.08)`, runID)
+		return err
+	})
+
+	t.Run("the accessibility of the communes is a choropleth of tiles, coloured by score", func(t *testing.T) {
+		fc, _ := listInfrastructures(t, srv, url.Values{"layer": {"accessibilite-communes"}, "attr.score.min": {"60"}})
+		if got := ids(fc); !slices.Equal(got, []string{"accessibilite-communes:69381"}) {
+			t.Fatalf("ids = %v", got)
+		}
+		if p := fc.Features[0].Properties; p["name"] != "Lyon 1er Arrondissement" || p["gare"] != "Lyon Vaise" ||
+			p["score"] != 82.9 || p["departement"] != "69" || fc.Features[0].Geometry.Type != "MultiPolygon" {
+			t.Fatalf("Lyon 1er = %s", mustJSON(t, fc.Features[0]))
+		}
+		x, y := tileAt(4.83, 45.77, 10)
+		tile := getTile(t, srv.URL, "accessibilite-communes", 10, x, y, "", "")
+		if tile.status != http.StatusOK || len(tile.features) != 1 || tile.features[0]["score"] != 82.9 ||
+			tile.features[0]["distance_gare_km"] != 2.31 {
+			t.Fatalf("tile = %d %v", tile.status, tile.features)
+		}
+	})
+
+	t.Run("the clusters are points of their own", func(t *testing.T) {
+		fc, _ := listInfrastructures(t, srv, url.Values{"layer": {"regroupements-production"}, "attr.filiere": {"eolien"}})
+		if len(fc.Features) != 1 || fc.Features[0].ID != "regroupements-production:eolien-1" ||
+			fc.Features[0].Geometry.Type != "Point" || fc.Features[0].Properties["puissance_mw"] != 48.5 {
+			t.Fatalf("clusters = %s", mustJSON(t, fc))
+		}
+	})
+
+	t.Run("hot and cold zones, one layer per energy", func(t *testing.T) {
+		for layer, want := range map[string][]string{
+			"zones-eolien":  {"zones-eolien:69"},
+			"zones-solaire": {"zones-solaire:07"},
+		} {
+			attr := "attr." + strings.TrimPrefix(layer, "zones-") + "_zone"
+			fc, res := listInfrastructures(t, srv, url.Values{"layer": {layer}, attr: {"chaud,haut-bas"}})
+			if res.StatusCode != http.StatusOK || !slices.Equal(ids(fc), want) {
+				t.Fatalf("%s: %d %v", layer, res.StatusCode, ids(fc))
+			}
 		}
 	})
 }

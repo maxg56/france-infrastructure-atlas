@@ -471,6 +471,81 @@ layers:
       - { attribute: puissance_mw, label: Puissance installée, kind: number, unit: MW }
       - { attribute: rayon_km, label: Rayon (centre à l'installation la plus éloignée), kind: number, unit: km }
 
+  - id: zones-eolien
+    family: analyses
+    label: Zones chaudes et froides de l'éolien
+    geometryType: polygon
+    renderMode: tiles
+    minZoom: 3
+    analytics:
+      analysis: autocorrelation
+      territory: departement
+      limitations: &limites-moran >-
+        Indicateurs locaux d'association spatiale (LISA) de la puissance installée par
+        km², au seuil de 5 % sans correction des tests multiples : environ 1 département
+        sur 20 peut sortir « significatif » par hasard. Voisinage : départements contigus.
+    datasets: &sources-moran [odre-registre-production, wikidata-centrales]
+    exportAllowed: false
+    attribution: &attribution-moran "Zones chaudes et froides : analyse de l'atlas d'après © ODRE — Licence Ouverte ; Wikidata (CC0)"
+    style:
+      colorBy:
+        attribute: eolien_zone
+        colors: &couleurs-zones
+          - { value: chaud, color: "#d7191c" }
+          - { value: froid, color: "#2c7bb6" }
+          - { value: haut-bas, color: "#fdae61" }
+          - { value: bas-haut, color: "#abd9e9" }
+          - { value: non-significatif, color: "#64748b" }
+    filters:
+      - attribute: eolien_zone
+        label: Zone
+        kind: enum
+        values: &zones
+          - { value: chaud, label: Zone chaude (fort entouré de forts) }
+          - { value: froid, label: Zone froide (faible entouré de faibles) }
+          - { value: haut-bas, label: Fort entouré de faibles }
+          - { value: bas-haut, label: Faible entouré de forts }
+          - { value: non-significatif, label: Non significatif }
+      - { attribute: eolien_densite, label: Puissance éolienne, kind: range, unit: MW pour 1 000 km² }
+    attributes:
+      - { attribute: eolien_densite, label: Puissance éolienne installée, kind: number, unit: MW pour 1 000 km² }
+      - { attribute: eolien_lisa, label: Indice local de Moran, kind: number }
+      - { attribute: eolien_p, label: Pseudo p-valeur locale, kind: number }
+      - { attribute: eolien_moran_i, label: Indice de Moran global (France), kind: number }
+      - { attribute: eolien_moran_p, label: Pseudo p-valeur globale, kind: number }
+      - { attribute: voisins, label: Départements voisins, kind: number }
+
+  - id: zones-solaire
+    family: analyses
+    label: Zones chaudes et froides du solaire
+    geometryType: polygon
+    renderMode: tiles
+    minZoom: 3
+    analytics:
+      analysis: autocorrelation
+      territory: departement
+      limitations: *limites-moran
+    datasets: *sources-moran
+    exportAllowed: false
+    attribution: *attribution-moran
+    style:
+      colorBy:
+        attribute: solaire_zone
+        colors: *couleurs-zones
+    filters:
+      - attribute: solaire_zone
+        label: Zone
+        kind: enum
+        values: *zones
+      - { attribute: solaire_densite, label: Puissance solaire, kind: range, unit: MW pour 1 000 km² }
+    attributes:
+      - { attribute: solaire_densite, label: Puissance solaire installée, kind: number, unit: MW pour 1 000 km² }
+      - { attribute: solaire_lisa, label: Indice local de Moran, kind: number }
+      - { attribute: solaire_p, label: Pseudo p-valeur locale, kind: number }
+      - { attribute: solaire_moran_i, label: Indice de Moran global (France), kind: number }
+      - { attribute: solaire_moran_p, label: Pseudo p-valeur globale, kind: number }
+      - { attribute: voisins, label: Départements voisins, kind: number }
+
 # Séries statistiques du dashboard : valeurs annuelles publiées par une source,
 # par région ou pour la France entière. Une valeur absente n'est jamais
 # remplacée, et des valeurs régionales ne sont jamais additionnées en série
