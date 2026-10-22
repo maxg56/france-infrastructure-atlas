@@ -1,0 +1,140 @@
+{
+  "families": [
+    {
+      "id": "analyses",
+      "label": "Analyses territoriales",
+      "color": "#34d399"
+    }
+  ],
+  "layers": [
+    {
+      "id": "typologie-departements",
+      "family": "analyses",
+      "label": "Typologie des départements",
+      "geometryType": "polygon",
+      "renderMode": "tiles",
+      "minZoom": 3,
+      "maxZoom": 24,
+      "datasets": [
+        "odre-registre-production",
+        "wikidata-centrales",
+        "sncf-gares",
+        "georisques-icpe",
+        "rrn-routes",
+        "wikidata-ports",
+        "ourairports-aeroports"
+      ],
+      "exportAllowed": false,
+      "filters": [
+        {
+          "attribute": "groupe",
+          "label": "Groupe",
+          "kind": "enum",
+          "values": [
+            {
+              "value": "1",
+              "label": "Profil industriel et routier"
+            },
+            {
+              "value": "2",
+              "label": "Profil solaire"
+            },
+            {
+              "value": "3",
+              "label": "Profil éolien"
+            },
+            {
+              "value": "4",
+              "label": "Profil ferroviaire et routier"
+            }
+          ]
+        }
+      ],
+      "style": {
+        "colorBy": {
+          "attribute": "groupe",
+          "colors": [
+            {
+              "value": "1",
+              "color": "#e69f00"
+            },
+            {
+              "value": "2",
+              "color": "#56b4e9"
+            },
+            {
+              "value": "3",
+              "color": "#009e73"
+            },
+            {
+              "value": "4",
+              "color": "#f0e442"
+            }
+          ]
+        }
+      },
+      "attribution": "Typologie : analyse de l'atlas d'après © ODRE et © Ministère de la Transition écologique (Licence Ouverte), © SNCF Gares & Connexions (ODbL), Wikidata (CC0), OurAirports (domaine public)",
+      "attributes": [
+        {
+          "attribute": "eolien_densite",
+          "label": "Installations éoliennes",
+          "kind": "number",
+          "unit": "pour 1 000 km²"
+        },
+        {
+          "attribute": "solaire_densite",
+          "label": "Installations solaires",
+          "kind": "number",
+          "unit": "pour 1 000 km²"
+        },
+        {
+          "attribute": "gares_densite",
+          "label": "Gares de voyageurs",
+          "kind": "number",
+          "unit": "pour 1 000 km²"
+        },
+        {
+          "attribute": "industrie_densite",
+          "label": "Grands sites industriels",
+          "kind": "number",
+          "unit": "pour 1 000 km²"
+        },
+        {
+          "attribute": "routes_densite",
+          "label": "Routes nationales",
+          "kind": "number",
+          "unit": "km pour 1 000 km²"
+        },
+        {
+          "attribute": "port",
+          "label": "Port de commerce",
+          "kind": "text"
+        },
+        {
+          "attribute": "aeroport",
+          "label": "Aéroport",
+          "kind": "text"
+        },
+        {
+          "attribute": "silhouette",
+          "label": "Adéquation au groupe (silhouette)",
+          "kind": "number"
+        }
+      ],
+      "analytics": {
+        "analysis": "typologie",
+        "territory": "departement",
+        "groups": {
+          "attribute": "groupe",
+          "label": "groupe_libelle",
+          "description": "groupe_description",
+          "rank": "rang_typique"
+        },
+        "run": {
+          "version": "1",
+          "computedAt": "2026-10-22T13:22:11.519958Z"
+        }
+      }
+    }
+  ]
+}

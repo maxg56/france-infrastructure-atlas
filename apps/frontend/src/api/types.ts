@@ -42,7 +42,24 @@ export interface Layer {
   geometryPrecision?: number
   /** Public attributes shown on the detail sheet, in order. */
   attributes?: DisplayAttribute[]
+  /** Set for a layer showing the results of an analysis rather than Infrastructures. */
+  analytics?: AnalyticsSource
 }
+
+/**
+ * The analysis an analytics layer shows: one feature per row of its latest
+ * run, drawn as the territory whose code is in the row's `territory` column.
+ * Feature ids are "<layer id>:<territory code>".
+ */
+export interface AnalyticsSource {
+  analysis: string
+  territory: 'region' | 'departement' | 'commune'
+  /** For a typology: the columns of each row's group (catalog snake_case names). */
+  groups?: { attribute: string; label: string; description?: string; rank?: string }
+  /** The latest run; null when the analysis has not been computed yet. */
+  run: { version: string; computedAt: string } | null
+}
+
 
 export interface LayerStyle {
   /**

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { fetchInfrastructure } from '../api/client'
-import type { Catalog, InfrastructureDetail, Layer, MergedRecord, Territories } from '../api/types'
+import type { Catalog, DatasetInfo, InfrastructureDetail, Layer, MergedRecord, Territories } from '../api/types'
 import { useApi } from '../api/useApi'
+import { analyticsFeature } from '../analytics/results'
+import { AnalyticsSheet } from './AnalyticsSheet'
 import { formatLongDate, formatValue, ordinal } from './format'
 import { categoryLabel } from './labels'
 
@@ -17,11 +19,13 @@ interface Props {
   selection: Selection | undefined
   catalog: Catalog | undefined
   territories: Territories | undefined
+  /** Datasets with a validated licence, cited by the sheets of analytics layers. */
+  datasets: DatasetInfo[]
   onChoose: (id: string | undefined) => void
   onClose: () => void
 }
 
-export function DetailsPanel({ selection, catalog, territories, onChoose, onClose }: Props) {
+export function DetailsPanel({ selection, catalog, territories, datasets, onChoose, onClose }: Props) {
   const single = selection?.candidates.length === 1 ? selection.candidates[0]?.id : undefined
   const id = selection?.chosen ?? single
   return (
@@ -45,6 +49,8 @@ export function DetailsPanel({ selection, catalog, territories, onChoose, onClos
           id={id}
           catalog={catalog}
           territories={territories}
+          datasets={datasets}
+          onChoose={onChoose}
           onClose={onClose}
           {...(single === undefined ? { onBack: () => onChoose(undefined) } : {})}
         />
@@ -108,18 +114,21 @@ function Sheet({
   id,
   catalog,
   territories,
+  datasets,
+  onChoose,
   onClose,
   onBack,
 }: {
   id: string
   catalog: Catalog | undefined
   territories: Territories | undefined
+  datasets: DatasetInfo[]
+  onChoose: (id: string) => void
   onClose: () => void
   onBack?: () => void
 }) {
-  const load = useCallback((signal: AbortSignal) => fetchInfrastructure(id, signal), [id])
-  const state = useApi(load, id)
-
+  // A territory of an analytics layer ("<layer>:<code>"), or an Infrastructure.
+  const target = catalog ? analyticsFeature(catalog, id) : undefined
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
@@ -132,6 +141,31 @@ function Sheet({
         )}
         <CloseButton onClose={onClose} />
       </div>
+      {target?.layer.analytics ? (
+        <AnalyticsSheet
+          layer={target.layer}
+          source={target.layer.analytics}
+          code={target.code}
+          territories={territories}
+          datasets={datasets}
+          onChoose={onChoose}
+        />
+      ) : catalog ? (
+        <InfrastructureSheet id={id} catalog={catalog} territories={territories} />
+      ) : (
+        <p role="status" className="text-sm text-slate-400">
+          Chargement de la fiche…
+        </p>
+      )}
+    </div>
+  )
+}
+
+function InfrastructureSheet({ id, catalog, territories }: { id: string; catalog: Catalog; territories: Territories | undefined }) {
+  const load = useCallback((signal: AbortSignal) => fetchInfrastructure(id, signal), [id])
+  const state = useApi(load, id)
+  return (
+    <>
       {state.status === 'loading' && (
         <p role="status" className="text-sm text-slate-400">
           Chargement de la fiche…
@@ -144,7 +178,7 @@ function Sheet({
         </p>
       )}
       {state.status === 'ready' && <SheetContent detail={state.data} catalog={catalog} territories={territories} />}
-    </div>
+    </>
   )
 }
 

@@ -148,6 +148,7 @@ function LayerItem({
         />
         {layer.label}
       </label>
+      {layer.analytics && <AnalysisLine run={layer.analytics.run} />}
       {datasets.map((d) => (
         <p key={d.id} className="mt-0.5 pl-6 text-[11px] leading-snug text-slate-500">
           Source : {d.publisher} · {d.license}
@@ -163,6 +164,17 @@ function LayerItem({
       {active && status && <StatusLine status={status} />}
       {active && <LayerFilters layer={layer} values={filters} onChange={(v) => onFilter(layer.id, v)} />}
     </li>
+  )
+}
+
+/** When the analysis an analytics layer shows was computed; its sources are listed below. */
+function AnalysisLine({ run }: { run: { version: string; computedAt: string } | null }) {
+  return (
+    <p className="mt-0.5 pl-6 text-[11px] leading-snug text-slate-500">
+      {run
+        ? `Analyse calculée le ${formatShortDate(run.computedAt)} (méthode v${run.version}), d'après :`
+        : 'Analyse pas encore calculée : la couche est vide.'}
+    </p>
   )
 }
 

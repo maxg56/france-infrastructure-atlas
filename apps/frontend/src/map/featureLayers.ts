@@ -392,9 +392,24 @@ export class FeatureLayerManager {
       ]
     }
     if (layer.geometryType === 'polygon') {
+      // An analysis is a choropleth: opaque fills, territories set apart by
+      // thin dark borders.
+      const choropleth = layer.analytics !== undefined
       return [
-        { ...common, ...tileFilter, id: `${id}:fill`, type: 'fill', paint: { 'fill-color': color, 'fill-opacity': 0.25 } },
-        { ...common, ...tileFilter, id: `${id}:outline`, type: 'line', paint: { 'line-color': color, 'line-width': 1 } },
+        {
+          ...common,
+          ...tileFilter,
+          id: `${id}:fill`,
+          type: 'fill',
+          paint: { 'fill-color': color, 'fill-opacity': choropleth ? 0.7 : 0.25 },
+        },
+        {
+          ...common,
+          ...tileFilter,
+          id: `${id}:outline`,
+          type: 'line',
+          paint: choropleth ? { 'line-color': '#0f172a', 'line-width': 0.5 } : { 'line-color': color, 'line-width': 1 },
+        },
       ]
     }
     return this.pointSpecs(entry, { ...common, ...tileFilter })

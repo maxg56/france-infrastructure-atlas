@@ -35,7 +35,7 @@ export function Legend({ catalog, active }: { catalog: Catalog; active: Readonly
 
 function LegendSymbol({ layer, swatch }: { layer: Layer; swatch: Swatch }) {
   if (layer.geometryType === 'point') return <SymbolSwatch swatch={swatch} />
-  const shape = layer.geometryType === 'line' ? 'h-1 w-4 rounded' : 'size-3 rounded-full'
+  const shape = layer.geometryType === 'line' ? 'h-1 w-4 rounded' : 'size-3 rounded-sm'
   return <span aria-hidden className={`inline-block shrink-0 border border-slate-900 ${shape}`} style={{ backgroundColor: swatch.color }} />
 }
 

@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { BBox, Catalog } from '../api/types'
 import type { BasemapId } from '../state/viewState'
 import { basemapStyle } from './basemaps'
-import { categoryLabel } from '../details/labels'
+import { featureSubtitle } from '../details/labels'
 import type { LayerStatus } from '../layers/status'
 import { FeatureLayerManager, type LayerEvents, type LayerRequest } from './featureLayers'
 import { colorOfFamily, featureSwatch } from './symbol'
@@ -274,7 +274,7 @@ export function AtlasMap({
           x={hover.x}
           y={hover.y}
           title={String(hover.properties.name ?? '')}
-          subtitle={categoryLabel(catalog, hover.layer, hover.properties.subcategory)}
+          subtitle={featureSubtitle(catalog, hover.layer, hover.properties)}
           swatch={featureSwatch(hover.layer, colorOfFamily(catalog.families, hover.layer), hover.properties)}
         />
       )}

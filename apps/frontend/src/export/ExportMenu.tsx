@@ -126,6 +126,10 @@ export function ExportMenu({
                         </a>
                       ))}
                     </span>
+                  ) : layer.analytics ? (
+                    <span className="block text-xs">
+                      Résultats d'une analyse, dérivés de ses sources : consultables sur la carte et dans la fiche, sans export.
+                    </span>
                   ) : (
                     <span className="block text-xs">La licence de cette couche n'autorise pas la redistribution : export indisponible.</span>
                   )}

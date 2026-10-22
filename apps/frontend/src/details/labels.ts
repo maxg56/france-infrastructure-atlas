@@ -12,3 +12,14 @@ export function categoryLabel(catalog: Catalog, layer: Layer | undefined, subcat
   const family = catalog.families.find((f) => f.id === layer?.family)?.label
   return [family ?? layer?.label, subcategoryLabel(layer, subcategory)].filter(Boolean).join(' · ')
 }
+
+/**
+ * The second line of a feature's tooltip: its group for an analysis that has
+ * groups ("Typologie des départements · Profil éolien"), else its category.
+ */
+export function featureSubtitle(catalog: Catalog, layer: Layer, properties: Record<string, unknown>): string {
+  const groups = layer.analytics?.groups
+  if (!groups) return categoryLabel(catalog, layer, properties.subcategory)
+  const group = properties[groups.label]
+  return [layer.label, typeof group === 'string' ? group : undefined].filter(Boolean).join(' · ')
+}

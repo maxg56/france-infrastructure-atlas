@@ -263,6 +263,7 @@ export function App() {
               selection={selection}
               catalog={catalogData}
               territories={territoryData}
+              datasets={datasets.status === 'ready' ? datasets.data : []}
               onChoose={(chosen) => update({ selected: chosen })}
               onClose={closeSheet}
             />

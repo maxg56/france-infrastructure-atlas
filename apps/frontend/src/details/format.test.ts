@@ -14,6 +14,11 @@ describe('formatDate', () => {
 })
 
 describe('formatValue', () => {
+  it('shows yes/no values as words', () => {
+    expect(formatValue({ attribute: 'port', label: 'Port', kind: 'text' }, true)).toBe('Oui')
+    expect(formatValue({ attribute: 'port', label: 'Port', kind: 'text' }, false)).toBe('Non')
+  })
+
   it('formats numbers in French with their unit', () => {
     expect(formatValue({ attribute: 'p', label: 'P', kind: 'number', unit: 'MW' }, 1234.5)).toBe('1\u202f234,5 MW')
   })

@@ -14,6 +14,8 @@ export function formatValue(attr: DisplayAttribute, value: unknown): string | un
     case 'date':
       return formatDate(String(value))
     case 'text':
+      // Yes/no attributes (an analysis's presence columns) read as words.
+      if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
       return String(value) + unit
   }
 }
