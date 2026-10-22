@@ -11,6 +11,7 @@ ANALYSES = (
     "qualite_imports",
     "qualite_aberrations",
     "qualite_completude",
+    "typologie",
 )
 
 
