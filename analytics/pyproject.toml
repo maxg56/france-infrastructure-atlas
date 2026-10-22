@@ -26,7 +26,7 @@ build-backend = "uv_build"
 
 # Un module par analyse, plus le socle commun, à la racine de analytics/.
 [tool.uv.build-backend]
-module-name = ["socle", "comptages", "previsions", "qualite_imports"]
+module-name = ["socle", "comptages", "previsions", "qualite_imports", "qualite_aberrations"]
 module-root = ""
 wheel-exclude = ["**/tests", "**/*.ipynb"]
 

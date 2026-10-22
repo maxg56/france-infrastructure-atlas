@@ -5,7 +5,7 @@ import importlib
 from socle.analyse import Analyse
 
 # Chaque nom est un module de analytics/ qui expose ANALYSE.
-ANALYSES = ("comptages", "previsions", "qualite_imports")
+ANALYSES = ("comptages", "previsions", "qualite_imports", "qualite_aberrations")
 
 
 def charger(nom: str) -> Analyse:
