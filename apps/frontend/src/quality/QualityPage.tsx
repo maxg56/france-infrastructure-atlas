@@ -194,7 +194,7 @@ function ControlChartFigure({ chart }: { chart: ControlChart }) {
           <LineChart data={data} margin={{ left: 8, right: 16, top: 8 }}>
             <CartesianGrid stroke="#1e293b" vertical={false} />
             <XAxis dataKey="date" tick={axis} />
-            <YAxis tick={axis} width={72} tickFormatter={format} domain={['auto', 'auto']} />
+            <YAxis tick={axis} width={72} tickFormatter={format} domain={indicator === 'volume' ? ['auto', 'auto'] : [(min: number) => Math.min(min, 0), (max: number) => Math.max(max, 0.01)]} />
             <Tooltip formatter={format} contentStyle={tooltipStyle} />
             {limits && (
               <>
