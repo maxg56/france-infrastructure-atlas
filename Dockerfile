@@ -39,7 +39,11 @@ COPY apps/frontend ./
 ARG VITE_BASEMAP_STYLE_URL
 RUN pnpm build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS frontend
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS frontend
+# Security fixes published by Alpine since the base image was built.
+USER root
+RUN apk upgrade --no-cache
+USER nginx
 COPY configs/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=frontend-build /src/dist /usr/share/nginx/html
 ENV ATLAS_API_UPSTREAM=http://api:8080 \
