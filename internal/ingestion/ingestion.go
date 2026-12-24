@@ -530,6 +530,11 @@ func publish(ctx context.Context, pool *pgxpool.Pool, meta Dataset, s *stage, o 
 		`DELETE FROM dataset_versions WHERE dataset_id = $1 AND id <> $2`, meta.ID, versionID); err != nil {
 		return err
 	}
+	// Every published view joins datasets, too small a table for autovacuum to
+	// ever analyze: without statistics, the planner drops the spatial indexes.
+	if _, err := tx.Exec(ctx, `ANALYZE datasets`); err != nil {
+		return fmt.Errorf("analyze datasets: %w", err)
+	}
 	return tx.Commit(ctx)
 }
 
