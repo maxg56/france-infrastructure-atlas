@@ -42,3 +42,11 @@ export function withGaps<P extends { period: string; value: number }>(points: P[
   }
   return out
 }
+
+/**
+ * Text for the standard PDF fonts, which only know Windows-1252: narrow
+ * no-break spaces (French number grouping) become plain ones, « ≥ » words.
+ */
+export function pdfText(s: string): string {
+  return s.replace(/[\u202f\u00a0]/g, ' ').replace(/≥ ?/g, 'au moins ')
+}

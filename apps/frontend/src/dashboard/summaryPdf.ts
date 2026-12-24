@@ -1,5 +1,5 @@
 import type { Catalog, Indicator, Series, StatSource } from '../api/types'
-import { formatIndicatorValue, formatPeriod, withGaps } from './format'
+import { formatIndicatorValue, formatPeriod, pdfText, withGaps } from './format'
 
 export interface Summary {
   territory: string
@@ -8,9 +8,6 @@ export interface Summary {
   families: Catalog['families']
 }
 
-// The standard PDF fonts only know Windows-1252: French number grouping uses
-// narrow no-break spaces, written as plain spaces.
-const pdfText = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ')
 const value = (v: number, unit: string) => pdfText(`${formatIndicatorValue(v)} ${unit}`)
 
 /** "Auvergne-Rhône-Alpes" → "auvergne-rhone-alpes". */
@@ -111,7 +108,7 @@ export async function summaryPdf(s: Summary): Promise<Blob> {
     doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor('#475569')
     doc.text(points[0]?.period ?? '', left + 2, y + h + 4)
     doc.text(points.at(-1)?.period ?? '', x(points.length - 1), y + h + 4, { align: 'right' })
-    doc.text(value(max, sr.unit), left + width - 26, y + 2)
+    doc.text(`max. ${value(max, sr.unit)}`, left + width - 26, y + 2)
     y += h + 7
   }
 

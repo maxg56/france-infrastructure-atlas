@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatIndicatorValue, formatPeriod, withGaps } from './format'
+import { formatIndicatorValue, formatPeriod, pdfText, withGaps } from './format'
 
 describe('indicator formatting', () => {
   it('words the period with the precision it has', () => {
@@ -33,5 +33,11 @@ describe('yearly series', () => {
   it('leaves non-yearly periods as they are', () => {
     const monthly = [{ period: '2024-01', value: 1 }, { period: '2024-03', value: 2 }]
     expect(withGaps(monthly)).toEqual(monthly)
+  })
+})
+
+describe('text of the PDF summary', () => {
+  it('keeps to the characters of the standard PDF fonts', () => {
+    expect(pdfText('Installations de production (≥ 1 MW) : 32\u202f973 MW')).toBe('Installations de production (au moins 1 MW) : 32 973 MW')
   })
 })
