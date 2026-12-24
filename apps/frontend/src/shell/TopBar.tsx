@@ -73,7 +73,7 @@ export function TopBar({ layersToggle, layersOpen, onLayers, onPlace, onInfrastr
       >
         Couches
       </button>
-      <div className="min-w-0 flex-1 lg:max-w-sm">
+      <div className="min-w-40 flex-1 lg:max-w-sm lg:min-w-0">
         <Search onPlace={onPlace} onInfrastructure={onInfrastructure} />
       </div>
       <div className="flex w-full items-center gap-2 lg:ml-auto lg:w-auto">
