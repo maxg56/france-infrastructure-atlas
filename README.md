@@ -1,8 +1,30 @@
 # France Infrastructure Atlas
 
-Atlas cartographique privé et auto-hébergé des grandes infrastructures
-publiques françaises. Voir [`CONTEXT.md`](CONTEXT.md) pour le vocabulaire du
-domaine ; le spec et les tickets sont suivis dans les issues GitHub.
+France Infrastructure Atlas réunit sur une même carte les grandes
+infrastructures françaises : production d'énergie, réseau ferroviaire, routes
+nationales, sites industriels, ports et aéroports. Les données viennent de
+sources publiques, importées et mises à jour automatiquement. On peut les
+filtrer, comparer des régions ou des départements, suivre l'évolution de la
+production d'électricité et télécharger les résultats.
+
+![Carte de France sombre : lignes ferroviaires et pôles de production éolienne, en bleu, et solaire, en jaune.](docs/images/carte-france.png)
+
+*Les regroupements d'éoliennes (en bleu) et d'installations solaires (en jaune), avec le réseau ferré.*
+
+![Carte des communes autour de Lyon, colorées selon leur accessibilité, avec la fiche de la commune de Ternay.](docs/images/accessibilite-communes.png)
+
+*L'accessibilité de chaque commune : distance à la gare, à l'aéroport et au port les plus proches.*
+
+![Tableau de bord d'Auvergne-Rhône-Alpes : nombre d'installations, puissance installée, répartition par filière et classement des régions.](docs/images/dashboard-region.png)
+
+*Le tableau de bord d'une région, ici Auvergne-Rhône-Alpes.*
+
+![Courbes annuelles de production, de consommation et de puissance installée, prolongées par des prévisions avec leurs intervalles.](docs/images/previsions.png)
+
+*L'évolution de l'électricité dans la région, avec une prévision à trois ans et sa marge d'incertitude.*
+
+L'atlas s'héberge soi-même. Voir [`CONTEXT.md`](CONTEXT.md) pour le
+vocabulaire du domaine.
 
 ## Démarrer la stack de dev
 
