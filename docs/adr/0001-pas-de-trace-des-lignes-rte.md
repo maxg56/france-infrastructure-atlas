@@ -2,11 +2,11 @@
 
 - **Statut :** accepté
 - **Date :** 15 octobre 2026
-- **Ticket :** #9 (« Lignes électriques 400 / 225 kV »)
+- **Sujet :** lignes électriques 400 / 225 kV
 
 ## Contexte
 
-Le ticket #9 prévoyait d'afficher les lignes publiques de transport (400 et
+Le projet prévoyait d'afficher les lignes publiques de transport (400 et
 225 kV) en tuiles vectorielles, à partir des jeux ODRE / RTE.
 
 Les jeux actuels de RTE sur ODRE — « Lignes aériennes RTE – nouveau
@@ -36,8 +36,8 @@ Les jeux RTE de postes électriques ne sont pas utilisés non plus.
 ## Conséquences
 
 - La famille « Réseau électrique » ne présente pas de couche de lignes.
-  La production (ticket #3) et les statistiques régionales de production et
-  de consommation (ticket des séries historiques) restent dans le périmètre.
+  La production et les statistiques régionales de production et
+  de consommation (séries historiques) restent dans le périmètre.
 - Les données non géographiques publiées par RTE (liste des liaisons, niveau
   de tension, état, nombre de circuits) pourront alimenter des statistiques
   nationales si le besoin apparaît.

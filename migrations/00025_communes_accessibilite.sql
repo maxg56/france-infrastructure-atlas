@@ -1,6 +1,6 @@
 -- +goose Up
 -- Équipements de transport les plus proches de chaque commune, pour l'analyse
--- « accessibilite » (ticket #31) : gare de voyageurs, aéroport et port de
+-- « accessibilite » : gare de voyageurs, aéroport et port de
 -- commerce publiés les plus proches du centre de la commune, avec leur
 -- distance à vol d'oiseau en mètres (ellipsoïde WGS 84).
 --

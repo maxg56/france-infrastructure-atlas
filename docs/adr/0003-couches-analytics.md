@@ -2,10 +2,10 @@
 
 - **Statut :** accepté
 - **Date :** 22 octobre 2026
-- **Ticket :** #30 (« Typologie des territoires »), mécanisme étendu par #31
-  (rampes de couleur, géométrie propre à l'analyse : accessibilité des
-  communes, regroupements, autocorrélation) et repris par #32 (résidus de
-  régression)
+- **Sujet :** typologie des territoires, mécanisme étendu par l'analyse
+  spatiale (rampes de couleur, géométrie propre à l'analyse : accessibilité des
+  communes, regroupements, autocorrélation) et repris par la régression
+  (résidus)
 
 ## Contexte
 
@@ -76,7 +76,7 @@ une couche comme les autres pour le frontend et les routes de l'API.
   et territoires les plus typiques (`rank`), puis le calcul (version, date)
   et les Datasets lus (`run.dataVersions`), avec leur licence.
 
-### Rampes de couleur (#31)
+### Rampes de couleur
 
 Une valeur numérique se lit par une **rampe continue** ; un écart à une
 référence (un résidu autour de 0) par une **rampe divergente**. Les deux
@@ -95,7 +95,7 @@ sont déclarées dans le `style` de toute couche (d'analyse ou non) :
 ```
 
 ```yaml
-    colorRamp:                      # #32 : résidus centrés sur 0
+    colorRamp:                      # résidus centrés sur 0
       attribute: residu
       kind: diverging
       center: 0                     # un palier intérieur : valeurs des deux côtés
@@ -121,7 +121,7 @@ sont déclarées dans le `style` de toute couche (d'analyse ou non) :
 - Les paliers sont des valeurs fixes du catalogue, pas des quantiles du
   dernier calcul : la légende reste comparable d'un calcul à l'autre.
 
-### Géométrie propre à l'analyse (#31)
+### Géométrie propre à l'analyse
 
 Quand les lignes ne sont pas des territoires (regroupements d'installations
 calculés par l'analyse), la couche déclare `geometry` à la place de
@@ -199,21 +199,21 @@ attendus ; sinon l'API refuse de démarrer.
 
 ## Réutiliser le mécanisme
 
-- **Choroplèthe des communes (#31, accessibilité)** : `territory: commune`,
+- **Choroplèthe des communes (accessibilité)** : `territory: commune`,
   `renderMode: tiles` (≈ 35 000 contours), rampe continue sur le score,
   `name` (« Saint-Malo (35) ») pour titrer la fiche, `limitations`
   (« distances à vol d'oiseau… ») ; les colonnes numériques se filtrent par
   `kind: range`. `minZoom: 8` : sur un banc de 35 000 communes, une tuile du
   zoom 6 pèse près de 1 Mo (1,4 s), une tuile du zoom 8 65 Ko (0,12 s).
-- **Zones chaudes et froides (#31, Moran local)** : deux couches sur la même
+- **Zones chaudes et froides (Moran local)** : deux couches sur la même
   analyse (`autocorrelation`), une par filière, colorées par `colorBy` sur la
   colonne de zone (valeurs fixes, déclarées au catalogue).
-- **Résidus par département (#32)** : couche `regression-residus`,
+- **Résidus par département** : couche `regression-residus`,
   `territory: departement`, résidu studentisé déclaré en filtre `range` et
   coloré par une rampe divergente centrée sur 0 (paliers fixes à ±1 et ±2),
   filtre `boolean` sur les départements influents, `limitations` pour
   rappeler qu'il s'agit d'une association et non d'une causalité.
-- **Regroupements de points (#31, DBSCAN)** : géométrie propre à
+- **Regroupements de points (DBSCAN)** : géométrie propre à
   l'analyse (section ci-dessus), points dimensionnés par leur puissance.
 
 ## Conséquences

@@ -127,7 +127,7 @@ Dataset `rrn-routes` — statut **approved**.
 | Couverture    | ~700 objets (route × département × gestionnaire) ; ~9 200 km d'autoroutes concédées |
 | Import        | `worker import rrn-routes` |
 
-**Pourquoi pas OpenStreetMap ?** Le PRD et le ticket envisageaient un extrait
+**Pourquoi pas OpenStreetMap ?** Le projet envisageait d'abord un extrait
 OSM. Une extraction nationale via Overpass n'est pas raisonnable (≈ 212 000
 voies dans l'emprise, plusieurs minutes pour un simple comptage, instances
 publiques en échec) et OSM ne porte pas de gestionnaire fiable. La source
@@ -232,7 +232,7 @@ même titre que les séries électriques, plutôt que d'être chargée avec les
 contours IGN, qui ne sont pas versionnés. La vue `published_series_points`
 étant déjà ouverte au module `analytics`, aucun droit nouveau n'est
 nécessaire. Seul le niveau départemental est importé : c'est celui des
-analyses (régression de la capacité installée, #32) ; les ~35 000 communes
+analyses (régression de la capacité installée) ; les ~35 000 communes
 pourront être ajoutées (même fichier, `donnees_communes.csv`) quand une
 analyse en aura besoin.
 

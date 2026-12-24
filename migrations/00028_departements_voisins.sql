@@ -1,5 +1,5 @@
 -- +goose Up
--- Voisinage des départements pour l'analyse « autocorrelation » (ticket #31) :
+-- Voisinage des départements pour l'analyse « autocorrelation » :
 -- une ligne par couple de départements contigus, dans les deux sens
 -- (contiguïté « reine » : une frontière commune ou un seul point commun
 -- suffit). Les contours (Admin Express simplifié) partagent leurs limites :

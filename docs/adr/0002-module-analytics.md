@@ -2,12 +2,12 @@
 
 - **Statut :** accepté
 - **Date :** 22 octobre 2026
-- **Ticket :** #27 (« Data science : socle technique du module analytics »),
-  socle des tickets #28 à #32
+- **Sujet :** socle technique du module analytics, commun à toutes les
+  analyses
 
 ## Contexte
 
-Le volet data science (#33) ajoute des analyses (contrôle statistique des
+Le volet data science ajoute des analyses (contrôle statistique des
 imports, prévisions, typologie, analyse spatiale, régression). Elles demandent
 l'écosystème Python (pandas, scikit-learn, statsmodels) alors que l'API et le
 pipeline d'import sont en Go. Il faut un contrat de sortie stable, servi par
@@ -51,7 +51,7 @@ l'API, et la garantie qu'une analyse ne modifie jamais les données publiées.
 
 Une nouvelle vue `published_*` utile à une analyse est ouverte au module par
 sa propre migration (`GRANT SELECT … TO atlas_analytics_ro`). Ainsi, le contrôle
-statistique des imports (#28) lit l'historique des imports par la vue
+statistique des imports lit l'historique des imports par la vue
 `published_import_jobs` (migration `00016`) : imports réussis des Datasets
 validés, colonnes de compteurs et de dates seulement (ni messages d'erreur,
 ni versions), sans aucun droit sur `import_jobs`, `datasets` ou
@@ -59,7 +59,7 @@ ni versions), sans aucun droit sur `import_jobs`, `datasets` ou
 dans `published_infrastructures`. Enfin, la vue
 `departements_superficies` (migration `00020`, analyse `typologie`) donne le
 code, le nom, la région et la superficie de chaque département, sans contour
-ni accès à la table `departements`. L'analyse spatiale (#31) ajoute deux
+ni accès à la table `departements`. L'analyse spatiale ajoute deux
 vues de même nature : `communes_accessibilite` (migration `00025`), qui donne
 pour chaque commune la gare, l'aéroport et le port publiés les plus proches
 et leur distance (requête de plus proches voisins indexée, placée dans une
@@ -68,7 +68,7 @@ vue pour être testée par le seam backend avec ses index), et
 calculés sur les contours sans les exposer. Une source statistique sans
 géométrie passe par `published_series_points`, déjà ouverte : la population
 des départements (Dataset `insee-populations-legales`, série `population`),
-lue par la régression (#32), n'a demandé aucun droit nouveau. Une analyse qui
+lue par la régression, n'a demandé aucun droit nouveau. Une analyse qui
 s'affiche sur la carte le fait par une couche du catalogue : voir l'ADR 0003.
 Les tables de résultats créées par les migrations reçoivent d'office les
 droits de `atlas_analytics_rw` (privilèges par défaut du schéma).

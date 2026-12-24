@@ -1,6 +1,6 @@
 -- +goose Up
 -- Historique des imports réussis des Datasets validés, pour le contrôle
--- statistique des imports (analyse qualite_imports, ticket #28). Chaque ligne
+-- statistique des imports (analyse qualite_imports). Chaque ligne
 -- est un import qui a publié une version : ses compteurs sont complets. Un
 -- import échoué (dont un refus par la règle de baisse de volume) ne publie
 -- rien et ses compteurs s'arrêtent à l'étape qui a échoué : il n'y figure pas.
