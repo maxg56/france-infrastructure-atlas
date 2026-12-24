@@ -1,6 +1,6 @@
 # France Infrastructure Atlas — Contexte du domaine
 
-Atlas cartographique privé des infrastructures publiques françaises (France
+Atlas cartographique des infrastructures publiques françaises (France
 métropolitaine, Corse comprise). Projet **documentaire** : aucune analyse de
 vulnérabilité, aucune donnée non publique.
 

@@ -4,6 +4,28 @@ Chaque source est évaluée **avant** l'écriture de son adaptateur. Seule une
 évaluation positive permet de déclarer le Dataset `approved` dans son
 adaptateur ; le pipeline refuse de publier tout autre statut.
 
+## Données sous ODbL
+
+Les lignes et les gares de la SNCF sont sous
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/),
+comme les données OpenStreetMap des fonds de carte CARTO. Pour les données de
+la SNCF, une instance de l'atlas ouverte au public doit :
+
+- **citer la source et la licence** : les fiches, le dashboard et les exports
+  de données le font, avec un lien vers la licence. **La carte et les images
+  PNG nomment la source et la licence, mais sans son adresse** ;
+- **garder sous ODbL les données dérivées** : les lignes et gares importées,
+  ainsi que, notamment, les résultats des analyses `typologie` et `accessibilite`, qui
+  utilisent les gares ;
+- **donner accès gratuitement à ces données dérivées**, ou à la méthode qui les
+  produit : le code des imports (`internal/sources/sncf`), les migrations et le
+  module `analytics` décrivent cette méthode. L'instance doit donc renvoyer
+  vers ce dépôt, ou vers le code modifié si elle en utilise une autre version.
+  **L'interface n'affiche pas encore ce lien.**
+
+Les autres sources de l'atlas ne sont pas concernées. Cette section résume la
+lecture du projet ; le texte de la licence fait foi.
+
 ## Territoires — contours administratifs (Etalab, d'après IGN Admin Express)
 
 | Critère       | Évaluation |
@@ -67,7 +89,7 @@ Dataset `sncf-lignes` — statut **approved**.
 | Critère       | Évaluation |
 |---------------|------------|
 | Organisme     | SNCF Réseau |
-| Licence       | Open Database License (ODbL) v1.0 — attribution obligatoire ; partage à l'identique d'une base dérivée **diffusée publiquement** (l'atlas est privé) |
+| Licence       | Open Database License (ODbL) v1.0 — attribution obligatoire ; partage à l'identique d'une base dérivée utilisée publiquement (voir [Données sous ODbL](#données-sous-odbl)) |
 | Portail       | <https://ressources.data.sncf.com> |
 | Jeux utilisés | `formes-des-lignes-du-rfn` (géométrie et statut des tronçons), `lignes-lgv-et-par-ecartement` (type), `liste-des-lignes-electrifiees` (électrification), `regime-dexploitation-des-lignes` (nom de ligne, nombre de voies), `vitesse-maximale-nominale-sur-ligne` |
 | Fréquence     | Irrégulière (dernières mises à jour 2020–2022) |
@@ -104,7 +126,7 @@ Dataset `sncf-gares` — statut **approved**.
 
 | Critère       | Évaluation |
 |---------------|------------|
-| Licence       | Open Database License (ODbL) v1.0 |
+| Licence       | Open Database License (ODbL) v1.0 — mêmes obligations (voir [Données sous ODbL](#données-sous-odbl)) |
 | URL           | <https://ressources.data.sncf.com/explore/dataset/gares-de-voyageurs/> |
 | Fréquence     | Quotidienne |
 | Couverture    | ~2 800 gares, positionnées |

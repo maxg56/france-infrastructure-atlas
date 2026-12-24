@@ -307,6 +307,12 @@ licences :
 | Fonds de carte sombre et clair | © OpenStreetMap contributors, © CARTO | ODbL 1.0 pour les données OpenStreetMap |
 | Plan et photographies aériennes | IGN (Géoplateforme) | Licence Ouverte 2.0 |
 
+Les petits extraits de données utilisés par les tests (`testdata/`,
+`fixtures/`) gardent aussi la licence de leur source : ceux de la SNCF restent
+sous ODbL. Mettre l'atlas en ligne pour le public entraîne des obligations
+propres à cette licence, résumées dans
+[Données sous ODbL](docs/DATA_SOURCES.md#données-sous-odbl).
+
 Le détail et les limites de chaque source sont dans
 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). Les icônes de la carte sont en
 CC0 1.0, dont une partie vient de Maki (Mapbox) : voir
