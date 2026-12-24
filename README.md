@@ -286,3 +286,28 @@ vérifié en CI).
 | `GET /api/v1/infrastructures` | Infrastructures publiées d'une couche (pour une couche d'analyse : ses territoires, identifiants `<couche>:<code>`), en GeoJSON. Paramètres : `layer` (obligatoire), `bbox=minLon,minLat,maxLon,maxLat`, `region`, `departement`, filtres d'attributs déclarés au catalogue (`attr.<nom>=v1,v2`, `attr.<nom>.min`, `attr.<nom>.max` ; un filtre non déclaré renvoie 400), `q` (nom contenant le texte, sans casse ni accents), `limit` (1–2000, défaut 500), `cursor`. Réponse : `features`, `nextCursor`, et `total` sur la première page |
 
 Les erreurs suivent le format `{"error": {"code": "...", "message": "..."}}`.
+
+## Licence
+
+Le code est sous licence [MIT](LICENSE). Elle ne couvre pas les données, ni
+les fonds de carte visibles sur les captures, qui gardent leurs propres
+licences :
+
+| Données | Source | Licence |
+|---------|--------|---------|
+| Contours administratifs | Etalab, d'après IGN Admin Express | Licence Ouverte 2.0 |
+| Installations de production, séries électriques | ODRE (RTE, GRTgaz, Teréga, Enedis et gestionnaires de réseaux) | Licence Ouverte 2.0 |
+| Lignes ferroviaires | SNCF Réseau | ODbL 1.0 |
+| Gares de voyageurs | SNCF Gares & Connexions | ODbL 1.0 |
+| Routes nationales | Ministère de la Transition écologique (DGITM) | Licence Ouverte 2.0 |
+| Grands sites industriels | Ministère de la Transition écologique (Géorisques) | Licence Ouverte 2.0 |
+| Populations légales | INSEE | Licence Ouverte 2.0 |
+| Centrales électriques, ports | Wikidata | CC0 1.0 |
+| Aéroports | OurAirports | Domaine public |
+| Fonds de carte sombre et clair | © OpenStreetMap contributors, © CARTO | ODbL 1.0 pour les données OpenStreetMap |
+| Plan et photographies aériennes | IGN (Géoplateforme) | Licence Ouverte 2.0 |
+
+Le détail et les limites de chaque source sont dans
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md). Les icônes de la carte sont en
+CC0 1.0, dont une partie vient de Maki (Mapbox) : voir
+[leurs crédits](apps/frontend/src/map/icons/CREDITS.md).
