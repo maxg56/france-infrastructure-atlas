@@ -108,6 +108,18 @@ func TestPopulations(t *testing.T) {
 		}
 	})
 
+	t.Run("the header of the published 2021 archive (codes in REG and DEP) is read too", func(t *testing.T) {
+		_, rows, _ := strings.Cut(string(departements), "\n")
+		published := "REG;Région;DEP;Département;NBARR;NBCAN;NBCOM;PMUN;PTOT\n" + rows
+		res, err := importPopulations(t, db, inseeZip(t, map[string]string{"donnees_departements.csv": published}))
+		if err != nil || res.Imported != 10 || res.Skipped != 4 {
+			t.Fatalf("err = %v (%+v)", err, res)
+		}
+		if got := population(t); len(got) != 10 || got["69"] != 1883437 || got["2A"] != 160814 {
+			t.Fatalf("populations = %v", got)
+		}
+	})
+
 	t.Run("an unreadable archive fails and keeps the published version", func(t *testing.T) {
 		header := "CODREG;REG;CODDEP;DEP;NBARR;NBCAN;NBCOM;PTOT\n84;Auvergne-Rhône-Alpes;69;Rhône;2;13;208;1907548\n"
 		for name, broken := range map[string][]byte{

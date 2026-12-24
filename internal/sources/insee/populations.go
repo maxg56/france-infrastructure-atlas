@@ -76,8 +76,9 @@ func (a Adapter) Fetch(ctx context.Context, w io.Writer) error {
 }
 
 // Parse reads the départements file of the archive: semicolon-separated,
-// one header line, then CODREG;REG;CODDEP;DEP;NBARR;NBCAN;NBCOM;PMUN;PTOT
-// (names are not used, so their encoding does not matter).
+// one header line, then REG;Région;DEP;Département;NBARR;NBCAN;NBCOM;PMUN;PTOT
+// or, in other editions, CODREG;REG;CODDEP;DEP;… where REG and DEP hold the
+// names instead of the codes. The names are not used.
 func (a Adapter) Parse(r io.Reader, sink ingestion.Sink) error {
 	raw, err := io.ReadAll(r)
 	if err != nil {
@@ -112,7 +113,11 @@ func (a Adapter) Parse(r io.Reader, sink ingestion.Sink) error {
 	for i, name := range header {
 		columns[strings.ToUpper(strings.TrimSpace(strings.TrimPrefix(name, "\ufeff")))] = i
 	}
-	for _, name := range []string{"CODREG", "CODDEP", "PMUN"} {
+	region, departementCode := "REG", "DEP"
+	if _, ok := columns["CODREG"]; ok {
+		region, departementCode = "CODREG", "CODDEP"
+	}
+	for _, name := range []string{region, departementCode, "PMUN"} {
 		if _, ok := columns[name]; !ok {
 			return fmt.Errorf("%s : colonne %s absente (en-tête %q)", departementsFile, name, header)
 		}
@@ -131,7 +136,7 @@ func (a Adapter) Parse(r io.Reader, sink ingestion.Sink) error {
 			}
 			return ""
 		}
-		if !territories.IsMetropolitanRegion(field("CODREG")) {
+		if !territories.IsMetropolitanRegion(field(region)) {
 			sink.Skip("hors périmètre (outre-mer)")
 			continue
 		}
@@ -142,7 +147,7 @@ func (a Adapter) Parse(r io.Reader, sink ingestion.Sink) error {
 			}
 			return r
 		}, field("PMUN")), 64)
-		departement := field("CODDEP")
+		departement := field(departementCode)
 		if err != nil || population <= 0 || departement == "" {
 			sink.Skip("département ou population illisible")
 			continue

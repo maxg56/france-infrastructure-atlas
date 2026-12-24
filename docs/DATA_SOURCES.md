@@ -209,7 +209,7 @@ Dataset `insee-populations-legales` — statut **approved**.
 | Organisme     | INSEE (recensement de la population) |
 | Licence       | Licence Ouverte v2.0 (Etalab) — réutilisation libre avec mention de la source |
 | URL           | <https://www.insee.fr/fr/statistiques/7739582> (populations légales 2021, en vigueur au 1ᵉʳ janvier 2024) ; archive `ensemble.zip` |
-| Format        | Archive de fichiers CSV (séparateur `;`, une ligne d'en-tête), un par niveau territorial ; l'adaptateur lit `donnees_departements.csv` : `CODREG;REG;CODDEP;DEP;NBARR;NBCAN;NBCOM;PMUN;PTOT` |
+| Format        | Archive de fichiers CSV (séparateur `;`, une ligne d'en-tête), un par niveau territorial ; l'adaptateur lit `donnees_departements.csv` : `REG;Région;DEP;Département;NBARR;NBCAN;NBCOM;PMUN;PTOT` (ou la variante `CODREG;REG;CODDEP;DEP;…`) |
 | Fréquence     | Annuelle (fin décembre) ; vérifiée mensuellement |
 | Couverture    | 96 départements métropolitains (Corse comprise) ; outre-mer ignoré |
 | Données       | Statistique agrégée, sans géométrie |
