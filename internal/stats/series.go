@@ -30,7 +30,8 @@ type SeriesPoint struct {
 	Breakdown []Part  `json:"breakdown,omitempty"`
 }
 
-// series returns the catalog's series by territory code ("" for France).
+// series returns the catalog's series by région code ("" for France). Series
+// by département are left out: their codes would be read as those of régions.
 func (s Service) series(ctx context.Context) (map[string][]Series, error) {
 	published, err := s.publishedSources(ctx)
 	if err != nil {
@@ -60,7 +61,7 @@ func (s Service) series(ctx context.Context) (map[string][]Series, error) {
 			return nil, err
 		}
 		def, ok := s.seriesDef(k.series)
-		if !ok || !slices.Contains(def.Datasets, dataset) {
+		if !ok || def.Territory != "" || !slices.Contains(def.Datasets, dataset) {
 			continue
 		}
 		a, ok := found[k]

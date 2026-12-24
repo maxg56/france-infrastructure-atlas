@@ -58,6 +58,10 @@ type Series struct {
 	Unit        string   `yaml:"unit"`
 	Datasets    []string `yaml:"datasets"`
 	Limitations string   `yaml:"limitations"`
+	// Territory is the level of the values' territories: "" (région, or the
+	// whole of France) or "departement". The dashboard shows only the former:
+	// a région and a département can share a code (84, 93…).
+	Territory string `yaml:"territory"`
 	// Breakdown lists the components of each value (filières…), in order.
 	Breakdown []SeriesKey `yaml:"breakdown"`
 }
@@ -674,6 +678,8 @@ func (c *Catalog) validate() error {
 			errs = append(errs, fmt.Errorf("series %q: unknown family %q", sr.ID, sr.Family))
 		case sr.Label == "" || sr.Unit == "" || sr.Limitations == "" || len(sr.Datasets) == 0:
 			errs = append(errs, fmt.Errorf("series %q: label, unit, limitations and datasets are required", sr.ID))
+		case sr.Territory != "" && sr.Territory != "departement":
+			errs = append(errs, fmt.Errorf("series %q: unknown territory level %q", sr.ID, sr.Territory))
 		}
 		series[sr.ID] = true
 		keys := map[string]bool{}

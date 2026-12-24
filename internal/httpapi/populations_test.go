@@ -147,7 +147,24 @@ func TestPopulations(t *testing.T) {
 
 	srv := newServer(t, db, "../../configs/layers.yaml")
 
+	t.Run("the import leaves statistics on datasets for the planner", func(t *testing.T) {
+		var n int
+		if err := db.Pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_stats WHERE tablename = 'datasets'`).Scan(&n); err != nil || n == 0 {
+			t.Fatalf("statistics of datasets = %d (%v)", n, err)
+		}
+	})
+
 	t.Run("population is not a dashboard series of the régions", func(t *testing.T) {
+		// The Vaucluse (84) shares its code with Auvergne-Rhône-Alpes.
+		vaucluse := string(departements) + "93;Provence-Alpes-Côte d'Azur;84;Vaucluse;3;17;151;564566;575930\n"
+		if res, err := importPopulations(t, db, inseeZip(t, map[string]string{"donnees_departements.csv": vaucluse})); err != nil || res.Imported != 11 {
+			t.Fatalf("err = %v (%+v)", err, res)
+		}
+		defer func() {
+			if _, err := importPopulations(t, db, archive); err != nil {
+				t.Error(err)
+			}
+		}()
 		var body struct {
 			Regions []struct {
 				Series []series `json:"series"`

@@ -658,6 +658,7 @@ series:
   - id: population
     family: analyses
     label: Population municipale
+    territory: departement
     unit: habitants
     datasets: [insee-populations-legales]
     limitations: >-
